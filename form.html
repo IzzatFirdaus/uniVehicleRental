@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>BORANG DALAM TALIAN SEWAAN KENDERAAN RASMI UiTM - Form Page</title>
+    <meta name="description" content="This page contains a form for renting official vehicles at UiTM. Fill in the required details to request vehicle rental.">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <!-- Header content -->
+        <h1>BORANG DALAM TALIAN SEWAAN KENDERAAN RASMI UiTM</h1>
+        <h2>BORANG BPKen. PPII/06</h2>
+        <p>BAHAGIAN PENGURUSAN KENDERAAN<br>
+        PEJABAT PEMBANGUNAN INFRASTRUKTUR & INFOSTRUKTUR (PPII)<br>
+        UNIVERSITI TEKNOLOGI MARA (UiTM)<br>
+        40450 SHAH ALAM<br>
+        TEL: 03-5544 3019 / 03-55443021/22/24<br>
+        FAX: 03-554430205</p>
+        <!-- Navigation to My Profile Page -->
+        <nav>
+            <ul>
+                <li><a href="my_profile.html">My Profile</a></li>
+            </ul>
+        </nav>
+    </header>
+    <!-- Must have form validation for most of the input types -->
+    <main>
+        <form id="rentalForm" onsubmit="submitForm(event)"><!-- submit to itself (innerHTML) or another file-->
+            <!-- Form input elements -->
+            <section>
+                <h3>Adalah dengan ini saya ingin menyewa kenderaan UiTM iaitu:</h3>
+                <label for="vehicleType">Jenis Kenderaan:</label>
+                <label><input type="radio" class="vehicleType" name="vehicleType" value="Bas" required> Bas</label>
+                <label><input type="radio" class="vehicleType" name="vehicleType" value="Lori" required> Lori</label>
+            </section>
+            <section>
+                <!--<h3>BUTIRAN KENDERAAN</h3>-->
+                <label for="registrationNumber">No. Pendaftaran Kenderaan:</label>
+                <input type="text" id="registrationNumber" name="registrationNumber">
+            </section>
+            <fieldset>
+                <legend>A. BUTIRAN PERMOHONAN</legend>
+                <label for="namaPemohon">Nama Pemohon:</label>
+                <input type="text" id="namaPemohon" name="namaPemohon" required>
+                <br><label for="jawatan">Jawatan:</label>
+                <input type="text" id="jawatan" name="jawatan">
+                <br><label for="bahagian">Bahagian / Fakulti:</label>
+                <input type="text" id="bahagian" name="bahagian">
+                <br><label for="program">Program / Aktiviti:</label>
+                <input type="text" id="program" name="program">
+                <label for="noPekerja">No. Pekerja / Pelajar / IC:</label>  
+                <input type="number" id="noPekerja" name="noPekerja" required>
+                <label for="noTelefon">No. Telefon / HP:</label>
+                <input type="tel" id="noTelefon" name="noTelefon" required>
+                <label for="tarikhSewaan">Tarikh Sewaan:</label>
+                <input type="date" id="tarikhSewaan" name="tarikhSewaan" required>
+                <br><label for="dari">Dari:</label>
+                <input type="time" id="dari" name="dari">
+                <br><label for="hingga">Hingga:</label>
+                <input type="time" id="hingga" name="hingga">
+                <label for="tempatMenunggu">Tempat Menunggu:</label>  
+                <input type="text" id="tempatMenunggu" name="tempatMenunggu" required>
+                <br><label for="masaBertolak">Masa Bertolak:</label>
+                <input type="time" id="masaBertolak" name="masaBertolak">
+                <br><label for="masaBalik">Masa Balik:</label>
+                <input type="time" id="masaBalik" name="masaBalik">
+                <br><label for="destinasi">Destinasi / Alamat:</label>
+                <textarea id="destinasi" name="destinasi"></textarea>
+            </fieldset>
+            <section>
+                <h2>B. KADAR SEWAAN (KEGUNAAN PEJABAT)</h2>
+                <label for="jumlahKm">Jumlah Kilometer (P&B):</label>
+                <input type="number" id="jumlahKm" name="jumlahKm">
+                <br><label for="jumlahMasa">Jumlah Masa:</label>
+                <input type="number" id="jumlahMasa" name="jumlahMasa">
+                <br><label for="hargaDiesel">Harga Semasa Bahan Api Diesel RM:</label>
+                <input type="number" id="hargaDiesel" name="hargaDiesel">
+                <br><label for="hargaPetrol">Petrol RM:</label>
+                <input type="number" id="hargaPetrol" name="hargaPetrol">
+                <br><label for="kosPenyewaan">i. Kos Penyewaan:</label>
+                <input type="number" id="kosPenyewaan" name="kosPenyewaan">
+                <br><label for="kosBahanApi">ii. Kos Bahan Api:</label>
+                <input type="number" id="kosBahanApi" name="kosBahanApi">
+                <br><label for="kosPenyelenggaraan">iii. Kos Penyelenggaraan:</label>
+                <input type="number" id="kosPenyelenggaraan" name="kosPenyelenggaraan">
+                <br><label for="jumlahKeseluruhan">JUMLAH KESELURUHAN: RM</label>
+                <input type="number" id="jumlahKeseluruhan" name="jumlahKeseluruhan">
+            </section>
+            <section>
+                <h2>Tandatangan Pemohon / Nota:</h2>
+                <label for="tandatangan">Tandatangan Pemohon / Tarikh:</label>
+                <input type="text" id="tandatangan" name="tandatangan">
+                <br><label for="nota">Nota:</label>
+                <textarea id="nota" name="nota"></textarea>
+            </section>
+            <section>
+                <h2>C. UNTUK KELULUSAN PEJABAT</h2>
+                <!--change with different input and to authorize the form-->
+                
+                <!--<label><input type="checkbox" name="kelulusan" value="Lulus"> Lulus</label>
+                <label><input type="checkbox" name="kelulusan" value="Tidak Lulus"> Tidak Lulus</label>
+                <br><label for="tandatanganPegawai">Tandatangan Pegawai & Cop</label>
+                <input type="text" id="tandatanganPegawai" name="tandatanganPegawai">-->
+                <br><label for="tarikhPegawai">Tarikh:</label>
+                <input type="date" id="tarikhPegawai" name="tarikhPegawai">
+                <br><label for="ulasanCatatan">Ulasan / Catatan:</label>
+                <textarea id="ulasanCatatan" name="ulasanCatatan"></textarea>
+                <br><label for="namaPemandu1">Nama Pemandu 1:</label>
+                <input type="text" id="namaPemandu1" name="namaPemandu1">
+                <br><label for="namaPemandu2">Nama Pemandu 2:</label>
+                <input type="text" id="namaPemandu2" name="namaPemandu2">
+            </section>
+            <!-- Submit button -->
+            <br><input type="submit" value="Submit">
+        </form>
+
+                <!-- Container for displaying the result -->
+                <div id="resultContainer"></div>
+
+    <div>
+        <h4>Bayaran sewa hendaklah dibayar melalui Bank Islam: </h4>
+        <h4>No Akaun: 1217701000549322</h4>
+        <h4>Perkhidmatan sewaan akan hanya diberikan setelah bayaran sewa & resit diterima dari pihak pemohon</h4>
+    
+        <h2>KADAR SEWAAN KENDERAAN UiTM</h2>
+        <table>
+            <tr>
+                <th>BIL.</th>
+                <th>PERKARA</th>
+                <th>KADAR (RM)</th>
+            </tr>
+            <tr>
+                <td>1.</td>
+                <td>Kos Penyewaan meliputi bayaran parking, bayaran tol dan elaun-elaun pemandu (mengikut kelayakan dan kadar tuntutan pemandu)</td>
+                <td>RM 50.00/jam</td>
+            </tr>
+            <tr>
+                <td>2.</td>
+                <td>Kos Penyelenggaraan Kenderaan</td>
+                <td>RM 200.00 / perjalanan<br>Hari ke-2 hingga ke-4 Tambahan RM 100.00 / hari<br>Hari ke-5 dan seterusnya Tambahan RM 50.00 / hari (Caj tetap bagi setiap kenderaan yang disewa)</td>
+            </tr>
+            <tr>
+                <td>3.</td>
+                <td>Kos Bahan Api (Harga Semasa Bahan Api) x Anggaran Jumlah Kilometer / 8 km (Kiraan sebenar akan ditentukan melalui penggunaan bahan api sebenar)<br>Contoh: Perjalanan Bas dari Shah Alam ke UiTM Machang<br>• Masa Perjalanan Pergi & Balik: 30 jam<br>• Kos Penyelenggaraan kenderaan: 2 hari<br>• Jarak Perjalanan Shah Alam ke UiTM Machang (Pergi dan Balik): 800 km<br>• Harga Semasa Diesel: RM 2.05 / liter</td>
+                <td>Kos Penyewaan RM 50.00/jam x 30 jam = RM 1,500.00<br>Kos Penyelenggaraan RM 200.00 + RM 100.00 = RM 300.00<br>Kos Bahan Api (Diesel) RM 2.05 / liter x 800 km 8 km = RM 205.00<br>JUMLAH BESAR = RM 2,005.00</td>
+            </tr>
+        </table>
+    </div>
+
+    </main>
+
+    <footer>
+        <p>&copy; 2023 Universiti Teknologi MARA (UiTM) - All rights reserved.</p>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
