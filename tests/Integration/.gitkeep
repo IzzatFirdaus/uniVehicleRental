@@ -1,0 +1,3 @@
+# tests/Integration/.gitkeep
+# Reserved for integration tests (DB round-trip, controller end-to-end).
+# Add tests/Integration/SubmitRentalFormTest.php once the controllers are implemented.
