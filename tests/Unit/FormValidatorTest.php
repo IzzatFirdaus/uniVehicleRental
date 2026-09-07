@@ -14,18 +14,30 @@ final class FormValidatorTest extends TestCase
     public function testRejectsEmptyApplicantName(): void
     {
         $validator = new FormValidator();
-
-        // TODO: uncomment once FormValidator is implemented
-        // $result = $validator->validate(['applicant_name' => '']);
-        // $this->assertFalse($result['valid']);
-        // $this->assertArrayHasKey('applicant_name', $result['errors']);
-
-        $this->markTestIncomplete('FormValidator not yet implemented.');
+        $result = $validator->validate([
+            'vehicleType'    => 'Bas',
+            'namaPemohon'    => '',
+            'noPekerja'      => 'S1',
+            'noTelefon'      => '0123456789',
+            'tarikhSewaan'   => date('Y-m-d'),
+            'tempatMenunggu' => 'UiTM',
+        ]);
+        $this->assertFalse($result['valid']);
+        $this->assertArrayHasKey('namaPemohon', $result['errors']);
     }
 
     public function testRejectsPastRentalDate(): void
     {
-        // TODO
-        $this->markTestIncomplete('FormValidator not yet implemented.');
+        $validator = new FormValidator();
+        $result = $validator->validate([
+            'vehicleType'    => 'Bas',
+            'namaPemohon'    => 'Test',
+            'noPekerja'      => 'S1',
+            'noTelefon'      => '0123456789',
+            'tarikhSewaan'   => '2000-01-01',
+            'tempatMenunggu' => 'UiTM',
+        ]);
+        $this->assertFalse($result['valid']);
+        $this->assertArrayHasKey('tarikhSewaan', $result['errors']);
     }
 }

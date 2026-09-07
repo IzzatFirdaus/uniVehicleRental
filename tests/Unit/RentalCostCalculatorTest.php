@@ -19,14 +19,27 @@ final class RentalCostCalculatorTest extends TestCase
     public function testWorkedExample(): void
     {
         $calc = new RentalCostCalculator();
+        $result = $calc->calculate(30.0, 800.0, 2.05, 2);
 
-        // TODO: uncomment once RentalCostCalculator is implemented
-        // $result = $calc->calculate('08:00', '14:00', 30.0, 800, 2.05, 2);
-        // $this->assertEquals(1500.00, $result['rentalCost']);
-        // $this->assertEquals(300.00,  $result['maintenanceCost']);
-        // $this->assertEquals(205.00,  $result['fuelCost']);
-        // $this->assertEquals(2005.00, $result['grandTotal']);
+        $this->assertSame(1500.00, $result['rental_cost']);
+        $this->assertSame(300.00,  $result['maintenance_cost']);
+        $this->assertSame(205.00,  $result['fuel_cost']);
+        $this->assertSame(2005.00, $result['grand_total']);
+    }
 
-        $this->markTestIncomplete('RentalCostCalculator not yet implemented.');
+    public function testRoundsUpToNearestHalfHour(): void
+    {
+        $calc = new RentalCostCalculator();
+        // 4.25 hours -> 4.5 hours -> RM 225 rental
+        $result = $calc->calculate(4.25, 100.0, 2.0, 1);
+        $this->assertSame(225.0, $result['rental_cost']);
+    }
+
+    public function testMaintenanceDayFivePlusTier(): void
+    {
+        $calc = new RentalCostCalculator();
+        // 7 days: 200 + 3*100 + 3*50 = 650
+        $result = $calc->calculate(16.0, 50.0, 2.0, 7);
+        $this->assertSame(650.0, $result['maintenance_cost']);
     }
 }
