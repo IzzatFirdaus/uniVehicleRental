@@ -1,13 +1,15 @@
 <?php
 // src/Models/RentalForm.php
 // Data access object for the rental_forms table.
-// All queries use prepared statements.
+// All queries use prepared statements with bound parameters (PDO emulation off).
+// See sql/schema.sql for the canonical column list.
 
 declare(strict_types=1);
 
 namespace App\Models;
 
 use PDO;
+use RuntimeException;
 
 final class RentalForm
 {
@@ -19,52 +21,261 @@ final class RentalForm
     }
 
     /**
-     * Insert a new rental form row.
-     *
-     * @param array $data  See ARCHITECTURE.md §2.1 for canonical shape
-     * @return int         Inserted ID
+     * Build a reference number string from a numeric ID and current year.
+     * Format: BK-YYYY-NNNNN (zero-padded 5-digit sequence).
      */
-    public function create(array $data): int
+    public function buildReferenceNo(int $id): string
     {
-        // TODO: implement prepared INSERT; generate reference_no (BK-YYYY-NNNNN)
-        return 0;
+        return sprintf('BK-%d-%05d', (int) date('Y'), $id);
     }
 
     /**
-     * Find a rental form by reference number.
+     * Generate a unique reference number for the current calendar year.
+     * Format: BK-YYYY-NNNNN where NNNNN is a zero-padded sequence based on
+     * MAX(id) + 1. This is safe for single-instance MySQL deployments; for
+     * multi-master setups, switch to a dedicated sequence table.
+     *
+     * NOTE: This is a *pre-insert* preview. The authoritative reference_no
+     * is generated in create() using lastInsertId() to avoid races when
+     * two concurrent submissions both see the same MAX(id).
+     *
+     * @return string
+     */
+    public function generateReferenceNo(): string
+    {
+        $year = (int) date('Y');
+        $stmt = $this->db->prepare(
+            'SELECT COALESCE(MAX(id), 0) + 1 AS next_id FROM rental_forms'
+        );
+        $stmt->execute();
+        $nextId = (int) $stmt->fetchColumn();
+        return sprintf('BK-%d-%05d', $year, $nextId);
+    }
+
+    /**
+     * Insert a new rental form row.
+     *
+     * Required keys (Bahasa Melayu form field IDs, see ARCHITECTURE.md §6.3):
+     *   vehicleType, namaPemohon, noPekerja, noTelefon, tarikhSewaan,
+     *   tempatMenunggu, destinasi, masaMula, masaTamat, masaBertolak, masaBalik
+     * Optional: registrationNumber, jawatan, bahagian, program, jarakSebenar,
+     *   jamSebenar, hargaDieselSemasa, hargaPetrolSemasa, nota, namaPemandu1,
+     *   namaPemandu2, tarikhPegawai, ulasanCatatan, tandatangan
+     * Calculated (set by controller, optional in payload):
+     *   rental_cost, fuel_cost, maintenance_cost, grand_total
+     *
+     * @param array<string, mixed> $data
+     * @return string The generated reference number.
+     * @throws RuntimeException on validation or DB failure
+     */
+    public function create(array $data): string
+    {
+        // First INSERT with an empty reference_no as a placeholder slot,
+        // then UPDATE with the real value derived from lastInsertId().
+        // This avoids the race condition where two concurrent inserts
+        // both see MAX(id) = N and try to write BK-YYYY-(N+1).
+        //
+        // Alternative: use a UNIQUE-collision retry loop. The two-step
+        // approach is simpler given InnoDB's auto-increment guarantees.
+        $placeholderRef = sprintf('BK-%d-PENDING', (int) date('Y'));
+
+        $sql = 'INSERT INTO rental_forms (
+                    reference_no,
+                    vehicle_type, registration_number,
+                    applicant_name, position, department, programme,
+                    applicant_id, contact_phone,
+                    rental_date, time_from, time_until,
+                    waiting_place, departure_time, return_time, destination,
+                    actual_km, actual_hours,
+                    current_diesel_price, current_petrol_price,
+                    rental_cost, fuel_cost, maintenance_cost, grand_total,
+                    applicant_notes,
+                    officer_signature_date, officer_remarks,
+                    driver_1_name, driver_2_name,
+                    ip_address
+                ) VALUES (
+                    :reference_no,
+                    :vehicle_type, :registration_number,
+                    :applicant_name, :position, :department, :programme,
+                    :applicant_id, :contact_phone,
+                    :rental_date, :time_from, :time_until,
+                    :waiting_place, :departure_time, :return_time, :destination,
+                    :actual_km, :actual_hours,
+                    :current_diesel_price, :current_petrol_price,
+                    :rental_cost, :fuel_cost, :maintenance_cost, :grand_total,
+                    :applicant_notes,
+                    :officer_signature_date, :officer_remarks,
+                    :driver_1_name, :driver_2_name,
+                    :ip_address
+                )';
+
+        $stmt = $this->db->prepare($sql);
+
+        $bind = static function (string $key, $value) use ($stmt): void {
+            $stmt->bindValue(':' . $key, $value, match (true) {
+                is_int($value)   => PDO::PARAM_INT,
+                is_bool($value)  => PDO::PARAM_BOOL,
+                $value === null  => PDO::PARAM_NULL,
+                default          => PDO::PARAM_STR,
+            });
+        };
+
+        $bind('reference_no',           $placeholderRef);
+        $bind('vehicle_type',           (string) ($data['vehicleType'] ?? 'Bas'));
+        $bind('registration_number',    $data['registrationNumber'] ?? null);
+        $bind('applicant_name',         (string) ($data['namaPemohon'] ?? ''));
+        $bind('position',               $data['jawatan'] ?? null);
+        $bind('department',             $data['bahagian'] ?? null);
+        $bind('programme',              $data['program'] ?? null);
+        $bind('applicant_id',           (string) ($data['noPekerja'] ?? ''));
+        $bind('contact_phone',          (string) ($data['noTelefon'] ?? ''));
+        $bind('rental_date',            (string) ($data['tarikhSewaan'] ?? ''));
+        $bind('time_from',              $this->normaliseTime($data['masaMula'] ?? null));
+        $bind('time_until',             $this->normaliseTime($data['masaTamat'] ?? null));
+        $bind('waiting_place',          (string) ($data['tempatMenunggu'] ?? ''));
+        $bind('departure_time',         $this->normaliseTime($data['masaBertolak'] ?? null));
+        $bind('return_time',            $this->normaliseTime($data['masaBalik'] ?? null));
+        $bind('destination',            (string) ($data['destinasi'] ?? ''));
+        $bind('actual_km',              isset($data['jarakSebenar']) ? (int) $data['jarakSebenar'] : null);
+        $bind('actual_hours',           isset($data['jamSebenar']) ? (float) $data['jamSebenar'] : null);
+        $bind('current_diesel_price',   isset($data['hargaDieselSemasa']) ? (float) $data['hargaDieselSemasa'] : null);
+        $bind('current_petrol_price',   isset($data['hargaPetrolSemasa']) ? (float) $data['hargaPetrolSemasa'] : null);
+        $bind('rental_cost',            isset($data['rental_cost']) ? (float) $data['rental_cost'] : null);
+        $bind('fuel_cost',              isset($data['fuel_cost']) ? (float) $data['fuel_cost'] : null);
+        $bind('maintenance_cost',       isset($data['maintenance_cost']) ? (float) $data['maintenance_cost'] : null);
+        $bind('grand_total',            isset($data['grand_total']) ? (float) $data['grand_total'] : null);
+        $bind('applicant_notes',        $data['nota'] ?? null);
+        $bind('officer_signature_date', !empty($data['tarikhPegawai']) ? (string) $data['tarikhPegawai'] : null);
+        $bind('officer_remarks',        $data['ulasanCatatan'] ?? null);
+        $bind('driver_1_name',          $data['namaPemandu1'] ?? null);
+        $bind('driver_2_name',          $data['namaPemandu2'] ?? null);
+        $bind('ip_address',             $data['ip_address'] ?? null);
+
+        if (!$stmt->execute()) {
+            throw new RuntimeException('Failed to insert rental form.');
+        }
+
+        $newId = (int) $this->db->lastInsertId();
+        $referenceNo = $this->buildReferenceNo($newId);
+
+        // Backfill the authoritative reference number.
+        $update = $this->db->prepare(
+            'UPDATE rental_forms SET reference_no = :ref WHERE id = :id'
+        );
+        $update->bindValue(':ref', $referenceNo, PDO::PARAM_STR);
+        $update->bindValue(':id', $newId, PDO::PARAM_INT);
+        $update->execute();
+
+        return $referenceNo;
+    }
+
+    /**
+     * Find a rental form by primary key.
+     *
+     * @param int $id
+     * @return array<string, mixed>|null
+     */
+    public function findById(int $id): ?array
+    {
+        $stmt = $this->db->prepare('SELECT * FROM rental_forms WHERE id = :id LIMIT 1');
+        $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+        $stmt->execute();
+        $row = $stmt->fetch();
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * Find a rental form by its public reference number (e.g. "BK-2026-00001").
      *
      * @param string $referenceNo
-     * @return array|null
+     * @return array<string, mixed>|null
      */
     public function findByReference(string $referenceNo): ?array
     {
-        // TODO: implement prepared SELECT
-        return null;
+        $stmt = $this->db->prepare(
+            'SELECT * FROM rental_forms WHERE reference_no = :ref LIMIT 1'
+        );
+        $stmt->bindValue(':ref', $referenceNo, PDO::PARAM_STR);
+        $stmt->execute();
+        $row = $stmt->fetch();
+        return $row === false ? null : $row;
     }
 
     /**
      * Update officer-side fields (approval status, drivers, remarks, costs).
      *
      * @param int   $id
-     * @param array $data
+     * @param array<string, mixed> $data
      * @return bool
      */
     public function updateOfficerFields(int $id, array $data): bool
     {
-        // TODO: implement prepared UPDATE
-        return false;
+        $sql = 'UPDATE rental_forms SET
+                    actual_km              = :actual_km,
+                    actual_hours           = :actual_hours,
+                    current_diesel_price   = :current_diesel_price,
+                    current_petrol_price   = :current_petrol_price,
+                    rental_cost            = :rental_cost,
+                    fuel_cost              = :fuel_cost,
+                    maintenance_cost       = :maintenance_cost,
+                    grand_total            = :grand_total,
+                    officer_signature_date = :officer_signature_date,
+                    officer_remarks        = :officer_remarks,
+                    approval_status        = :approval_status,
+                    driver_1_name          = :driver_1_name,
+                    driver_2_name          = :driver_2_name
+                WHERE id = :id';
+
+        $stmt = $this->db->prepare($sql);
+
+        $stmt->bindValue(':actual_km',              isset($data['jarakSebenar']) ? (int) $data['jarakSebenar'] : null, PDO::PARAM_INT);
+        $stmt->bindValue(':actual_hours',           isset($data['jamSebenar']) ? (float) $data['jamSebenar'] : null);
+        $stmt->bindValue(':current_diesel_price',   isset($data['hargaDieselSemasa']) ? (float) $data['hargaDieselSemasa'] : null);
+        $stmt->bindValue(':current_petrol_price',   isset($data['hargaPetrolSemasa']) ? (float) $data['hargaPetrolSemasa'] : null);
+        $stmt->bindValue(':rental_cost',            isset($data['rental_cost']) ? (float) $data['rental_cost'] : null);
+        $stmt->bindValue(':fuel_cost',              isset($data['fuel_cost']) ? (float) $data['fuel_cost'] : null);
+        $stmt->bindValue(':maintenance_cost',       isset($data['maintenance_cost']) ? (float) $data['maintenance_cost'] : null);
+        $stmt->bindValue(':grand_total',            isset($data['grand_total']) ? (float) $data['grand_total'] : null);
+        $stmt->bindValue(':officer_signature_date', !empty($data['tarikhPegawai']) ? (string) $data['tarikhPegawai'] : null);
+        $stmt->bindValue(':officer_remarks',        $data['ulasanCatatan'] ?? null);
+        $stmt->bindValue(':approval_status',        (string) ($data['approvalStatus'] ?? 'Pending'));
+        $stmt->bindValue(':driver_1_name',          $data['namaPemandu1'] ?? null);
+        $stmt->bindValue(':driver_2_name',          $data['namaPemandu2'] ?? null);
+        $stmt->bindValue(':id',                     $id, PDO::PARAM_INT);
+
+        return $stmt->execute();
     }
 
     /**
-     * List all rental forms (admin / officer view).
+     * Return all rental forms, newest first.
      *
-     * @param int $limit
-     * @param int $offset
-     * @return array
+     * @return array<int, array<string, mixed>>
      */
-    public function listAll(int $limit = 50, int $offset = 0): array
+    public function all(): array
     {
-        // TODO: implement prepared SELECT with LIMIT/OFFSET
-        return [];
+        $stmt = $this->db->prepare(
+            'SELECT * FROM rental_forms ORDER BY submitted_at DESC, id DESC'
+        );
+        $stmt->execute();
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Normalise a time string to "HH:MM:SS" for MySQL TIME columns.
+     * Accepts "HH:MM", "HH:MM:SS", or null/empty.
+     */
+    private function normaliseTime(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        $value = (string) $value;
+        if (preg_match('/^\d{2}:\d{2}$/', $value)) {
+            return $value . ':00';
+        }
+        if (preg_match('/^\d{2}:\d{2}:\d{2}$/', $value)) {
+            return $value;
+        }
+        return null;
     }
 }
