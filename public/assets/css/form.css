@@ -1,10 +1,49 @@
-/* public/assets/css/form.css
- * Styles specific to the rental form (fieldsets, labels, results display).
- * TODO: Migrate form-specific rules from /style.css (legacy).
- */
+/* public/assets/css/form.css */
 
-/* ===== Fieldset ===== */
-/* TODO */
+fieldset, .cost-preview, .rate-schedule { padding: 26px; margin: 0 0 28px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+fieldset { min-inline-size: 0; }
+legend { padding: 0 10px; color: var(--green-dark); font: 700 1.15rem Arial, sans-serif; }
+.field-grid { display: grid; gap: 18px; }
+.field-grid--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.field-group { display: flex; flex-direction: column; gap: 6px; }
+.field-group--full { grid-column: 1 / -1; }
+.field-label, label { color: var(--ink); font-family: Arial, sans-serif; font-size: .9rem; font-weight: 700; }
+.field-label span, label span { color: var(--danger); }
+input, textarea { width: 100%; padding: 10px 12px; color: var(--ink); background: #fbfcfa; border: 1px solid #aebbb5; border-radius: 4px; font: inherit; }
+textarea { resize: vertical; }
+.choice-row { display: flex; flex-wrap: wrap; gap: 14px; }
+.choice { display: inline-flex; align-items: center; gap: 8px; font-weight: 400; }
+.choice input { width: auto; }
+.has-error input, .has-error textarea, .has-error .choice-row { border-color: var(--danger); }
+.field-error { margin: 0; color: var(--danger); font: .82rem Arial, sans-serif; }
+.office-section { background: #f0f4ef; }
+.cost-preview { border-color: var(--green); }
+.cost-list { margin: 0; }
+.cost-list div { display: flex; justify-content: space-between; gap: 20px; padding: 10px 0; border-top: 1px solid var(--line); }
+.cost-list dt, .cost-list dd { margin: 0; }
+.cost-list dd { font-variant-numeric: tabular-nums; font-weight: 700; }
+.cost-list__total { margin-top: 6px; color: var(--green-dark); border-top: 2px solid var(--green) !important; font-size: 1.15rem; }
+.form-actions { display: flex; justify-content: flex-end; margin: 4px 0 42px; }
+.button { display: inline-block; padding: 12px 18px; border: 0; border-radius: 4px; font: 700 .9rem Arial, sans-serif; text-decoration: none; cursor: pointer; }
+.button--primary { background: var(--green); color: #fff; }
+.button--primary:hover { background: var(--green-dark); }
+.payment-notice { padding: 16px; margin-bottom: 22px; background: #edf3ed; border-left: 4px solid var(--gold); }
+.payment-notice p { margin: 4px 0 0; }
+.account-number { color: var(--green-dark); font-family: Consolas, monospace; font-weight: 700; letter-spacing: .04em; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .94rem; }
+caption { margin-bottom: 8px; color: var(--muted); text-align: left; }
+th, td { padding: 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+thead th { background: var(--green-dark); color: #fff; font-family: Arial, sans-serif; }
+tbody th { width: 52px; color: var(--green-dark); }
+
+@media (max-width: 720px) {
+	fieldset, .cost-preview, .rate-schedule { padding: 18px; }
+	.field-grid--two { grid-template-columns: 1fr; }
+	.field-group--full { grid-column: auto; }
+	.form-actions { justify-content: stretch; }
+	.form-actions .button { width: 100%; }
+}
 
 /* ===== Labels ===== */
 /* TODO */

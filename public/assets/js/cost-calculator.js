@@ -16,8 +16,30 @@
    * @returns {{ rentalCost: number, fuelCost: number, maintenanceCost: number, grandTotal: number }}
    */
   function calculateCosts(input) {
-    // TODO: implement matching PHP formulas
-    return { rentalCost: 0, fuelCost: 0, maintenanceCost: 0, grandTotal: 0 };
+    const hours = Math.max(0, Number(input.actualHours) || 0);
+    const km = Math.max(0, Number(input.actualKm) || 0);
+    const fuelPrice = Math.max(0, Number(input.dieselPrice) || 0);
+    const days = Math.max(1, Math.floor(Number(input.days) || 1));
+    const roundedHours = Math.ceil(hours * 2) / 2;
+    const rentalCost = roundedHours * 50;
+    let maintenanceCost = 200;
+
+    if (days >= 2) {
+      maintenanceCost += (Math.min(days, 4) - 1) * 100;
+    }
+    if (days >= 5) {
+      maintenanceCost += (days - 4) * 50;
+    }
+
+    const fuelCost = (fuelPrice * km) / 8;
+    const grandTotal = rentalCost + maintenanceCost + fuelCost;
+
+    return {
+      rentalCost: Number(rentalCost.toFixed(2)),
+      fuelCost: Number(fuelCost.toFixed(2)),
+      maintenanceCost: Number(maintenanceCost.toFixed(2)),
+      grandTotal: Number(grandTotal.toFixed(2)),
+    };
   }
 
   window.RentalCostCalculator = { calculateCosts };

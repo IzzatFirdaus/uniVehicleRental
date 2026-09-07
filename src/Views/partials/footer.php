@@ -4,4 +4,15 @@
 
 declare(strict_types=1);
 ?>
-<!-- TODO: footer (copyright) + closing </body></html> -->
+	</main>
+	<footer class="site-footer">
+		<div class="site-footer__inner">
+			<p>&copy; <?= date('Y') ?> Universiti Teknologi MARA (UiTM). Hak cipta terpelihara.</p>
+			<nav aria-label="Pautan kaki halaman">
+				<a href="form.php">Borang Sewaan</a>
+				<a href="my_profile.php">Profil Saya</a>
+			</nav>
+		</div>
+	</footer>
+</body>
+</html>
