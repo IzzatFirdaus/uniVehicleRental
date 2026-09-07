@@ -1,0 +1,36 @@
+# .gitignore — UniVehicleRental
+
+# Environment
+.env
+.env.local
+config.local.php
+
+# Logs
+*.log
+logs/
+/var/log/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Backups
+*.bak
+*.sql.bak
+sql/backup_*.sql
+
+# Vendor (future — not used in MVP)
+/vendor/
+/node_modules/
+
+# Build artifacts
+/dist/
+/build/
+/cache/
