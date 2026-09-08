@@ -2,7 +2,7 @@
 
 fieldset, .cost-preview, .rate-schedule { padding: 26px; margin: 0 0 28px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 fieldset { min-inline-size: 0; }
-legend { padding: 0 10px; color: var(--green-dark); font: 700 1.15rem Arial, sans-serif; }
+legend { padding: 0 10px; color: #4a1a6e; font: 700 1.15rem Arial, sans-serif; }
 .field-grid { display: grid; gap: 18px; }
 .field-grid--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .field-group { display: flex; flex-direction: column; gap: 6px; }
@@ -15,27 +15,103 @@ textarea { resize: vertical; }
 .choice { display: inline-flex; align-items: center; gap: 8px; font-weight: 400; }
 .choice input { width: auto; }
 .has-error input, .has-error textarea, .has-error .choice-row { border-color: var(--danger); }
+.is-invalid { border-color: var(--danger); background: #fff8f7; }
 .field-error { margin: 0; color: var(--danger); font: .82rem Arial, sans-serif; }
+.alert-success, .alert-danger { font-family: Arial, sans-serif; font-weight: 700; }
+.button:disabled { opacity: .65; cursor: wait; }
 .office-section { background: #f0f4ef; }
-.cost-preview { border-color: var(--green); }
+.cost-preview { border-color: #6b2c91; }
 .cost-list { margin: 0; }
 .cost-list div { display: flex; justify-content: space-between; gap: 20px; padding: 10px 0; border-top: 1px solid var(--line); }
 .cost-list dt, .cost-list dd { margin: 0; }
 .cost-list dd { font-variant-numeric: tabular-nums; font-weight: 700; }
-.cost-list__total { margin-top: 6px; color: var(--green-dark); border-top: 2px solid var(--green) !important; font-size: 1.15rem; }
+.cost-list__total { margin-top: 6px; color: #4a1a6e; border-top: 2px solid #6b2c91 !important; font-size: 1.15rem; }
 .form-actions { display: flex; justify-content: flex-end; margin: 4px 0 42px; }
 .button { display: inline-block; padding: 12px 18px; border: 0; border-radius: 4px; font: 700 .9rem Arial, sans-serif; text-decoration: none; cursor: pointer; }
-.button--primary { background: var(--green); color: #fff; }
-.button--primary:hover { background: var(--green-dark); }
-.payment-notice { padding: 16px; margin-bottom: 22px; background: #edf3ed; border-left: 4px solid var(--gold); }
+.button--primary { background: #6b2c91; color: #fff; }
+.button--primary:hover { background: #4a1a6e; }
+.payment-notice { padding: 16px; margin-bottom: 22px; background: #ede6f5; border-left: 4px solid #c99b2e; }
 .payment-notice p { margin: 4px 0 0; }
-.account-number { color: var(--green-dark); font-family: Consolas, monospace; font-weight: 700; letter-spacing: .04em; }
+.account-number { color: #4a1a6e; font-family: Consolas, monospace; font-weight: 700; letter-spacing: .04em; }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: .94rem; }
 caption { margin-bottom: 8px; color: var(--muted); text-align: left; }
 th, td { padding: 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
-thead th { background: var(--green-dark); color: #fff; font-family: Arial, sans-serif; }
-tbody th { width: 52px; color: var(--green-dark); }
+thead th { background: #4a1a6e; color: #fff; font-family: Arial, sans-serif; }
+tbody th { width: 52px; color: #4a1a6e; }
+
+/* Dark mode overrides for form.css */
+html.dark-mode input,
+html.dark-mode textarea { background: #1e1e36; border-color: var(--line); }
+html.dark-mode .is-invalid { background: #2a1a1a; }
+html.dark-mode .office-section { background: #1e2a24; }
+html.dark-mode .payment-notice { background: #2a2a44; }
+
+/* Skeleton loader */
+.skeleton {
+	background: linear-gradient(90deg, var(--line) 25%, var(--paper) 50%, var(--line) 75%);
+	background-size: 200% 100%;
+	animation: skeleton-loading 1.5s ease-in-out infinite;
+	border-radius: 4px;
+}
+@keyframes skeleton-loading {
+	0% { background-position: 200% 0; }
+	100% { background-position: -200% 0; }
+}
+
+/* Loading state for submit button */
+.button--loading {
+	position: relative;
+	color: transparent !important;
+	pointer-events: none;
+}
+.button--loading::after {
+	content: '';
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	width: 18px;
+	height: 18px;
+	margin: -9px 0 0 -9px;
+	border: 3px solid rgba(255, 255, 255, .3);
+	border-top-color: #fff;
+	border-radius: 50%;
+	animation: spin .6s linear infinite;
+}
+@keyframes spin {
+	to { transform: rotate(360deg); }
+}
+
+/* Confirmation modal */
+.modal-overlay {
+	position: fixed;
+	top: 0; left: 0; right: 0; bottom: 0;
+	z-index: 300;
+	background: rgba(0, 0, 0, .5);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 24px;
+	opacity: 0;
+	visibility: hidden;
+	transition: opacity .25s ease, visibility .25s ease;
+}
+.modal-overlay.is-visible {
+	opacity: 1;
+	visibility: visible;
+}
+.modal {
+	background: var(--surface);
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+	padding: 28px;
+	max-width: 480px;
+	width: 100%;
+	box-shadow: 0 8px 32px rgba(0, 0, 0, .2);
+}
+.modal__title { margin: 0 0 12px; color: var(--green-dark); font-size: 1.2rem; }
+.modal__body { margin-bottom: 20px; color: var(--muted); }
+.modal__actions { display: flex; gap: 12px; justify-content: flex-end; }
 
 @media (max-width: 720px) {
 	fieldset, .cost-preview, .rate-schedule { padding: 18px; }
@@ -44,18 +120,3 @@ tbody th { width: 52px; color: var(--green-dark); }
 	.form-actions { justify-content: stretch; }
 	.form-actions .button { width: 100%; }
 }
-
-/* ===== Labels ===== */
-/* TODO */
-
-/* ===== Inputs ===== */
-/* TODO */
-
-/* ===== Submit button ===== */
-/* TODO */
-
-/* ===== Result container ===== */
-/* TODO */
-
-/* ===== Rate schedule table ===== */
-/* TODO */

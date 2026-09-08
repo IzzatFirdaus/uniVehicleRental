@@ -1,0 +1,57 @@
+# llms.txt — UniVehicleRental
+
+> This file is for AI agents and LLMs to understand the UniVehicleRental application.
+
+## Application
+
+**Sistem Borang Dalam Talian Sewaan Kenderaan Rasmi UiTM (Borang BPKen. PPII/06)**
+
+Aplikasi web PHP + MySQL yang dipaparkan sebelah pelayan yang menangkap permohonan sewaan kenderaan untuk Bahagian Pengurusan Kenderaan, Pejabat Pembangunan Infrastruktur & Infostruktur (PPII), Universiti Teknologi MARA (UiTM).
+
+## Base URL
+
+- Production: `http://localhost/uniVehicleRental/public/`
+- Development: `http://localhost:8000/`
+
+## Key Pages
+
+| Page | URL | Description |
+|------|-----|-------------|
+| Rental Form | `/form.php` | Borang sewaan kenderaan rasmi |
+| My Profile | `/my_profile.php` | Profil pemohon |
+| About | `/about.php` | Tentang kami — kisah di belakang sistem |
+| Blog | `/blog.php` | Blog dan pengumuman |
+| Terms | `/terms.php` | Syarat dan perkhidmatan |
+| 404 | `/404.php` | Halaman kesilapan |
+
+## API
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/form.php` | GET/POST | Borang dan hantaran |
+| `/my_profile.php` | GET | Profil pemohon |
+
+## Data Model
+
+- **rental_forms** — Rekod permohonan sewaan kenderaan
+- **users** — Pengguna (reserved untuk SSO masa depan)
+
+## Cost Calculation
+
+- Sewaan: RM 50.00 / jam (dibulatkan ke 0.5 jam)
+- Penyelenggaraan: RM 200.00 asas + RM 100.00 / hari (hari 2-4) + RM 50.00 / hari (hari 5+)
+- Bahan api: (harga × KM) / 8 km/liter
+
+## Contact
+
+- Email: (hubungi PPII)
+- Telefon: 03-5544 3019 / 03-55443021/22/24
+- Fax: 03-554430205
+- Alamat: 40450 Shah Alam, Selangor
+
+## Documentation
+
+- [PRD](docs/PRD.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Architecture Essentials](docs/ARCHITECTURE-ESSENTIALS.md)
+- [Agents](docs/AGENTS.md)

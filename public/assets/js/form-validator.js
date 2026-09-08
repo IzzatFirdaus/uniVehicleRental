@@ -1,6 +1,5 @@
 // public/assets/js/form-validator.js
 // Client-side validation — UX only. Server-side FormValidator is authoritative.
-// TODO: Mirror the rules in src/Services/FormValidator.php.
 
 'use strict';
 
@@ -11,8 +10,53 @@
    * @returns {{ valid: boolean, errors: Object<string, string> }}
    */
   function validateForm(formData) {
-    // TODO
-    return { valid: true, errors: {} };
+    const errors = {};
+    const requiredFields = [
+      ['vehicleType', 'Wajib pilih jenis kenderaan.'],
+      ['namaPemohon', 'Wajib diisi.'],
+      ['noPekerja', 'Wajib diisi.'],
+      ['noTelefon', 'Wajib diisi.'],
+      ['tarikhSewaan', 'Wajib diisi.'],
+      ['tempatMenunggu', 'Wajib diisi.'],
+      ['masaMula', 'Wajib diisi.'],
+      ['masaTamat', 'Wajib diisi.'],
+      ['masaBertolak', 'Wajib diisi.'],
+      ['masaBalik', 'Wajib diisi.'],
+      ['destinasi', 'Wajib diisi.'],
+    ];
+
+    requiredFields.forEach(([name, message]) => {
+      const value = formData.get(name);
+      if (value === null || String(value).trim() === '') {
+        errors[name] = message;
+      }
+    });
+
+    const rentalDate = String(formData.get('tarikhSewaan') || '');
+    if (rentalDate !== '') {
+      const today = new Date();
+      const todayValue = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, '0'), String(today.getDate()).padStart(2, '0')].join('-');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(rentalDate)) {
+        errors.tarikhSewaan = 'Tarikh tidak sah.';
+      } else if (rentalDate < todayValue) {
+        errors.tarikhSewaan = 'Tarikh sewaan mestilah hari ini atau kemudian.';
+      }
+    }
+
+    const timeFrom = String(formData.get('masaMula') || '');
+    const timeUntil = String(formData.get('masaTamat') || '');
+    if (timeFrom !== '' && timeUntil !== '' && timeUntil <= timeFrom) {
+      errors.masaTamat = 'Masa tamat mestilah selepas masa mula.';
+    }
+
+    ['jarakSebenar', 'jamSebenar', 'hargaDieselSemasa', 'hargaPetrolSemasa'].forEach((name) => {
+      const value = formData.get(name);
+      if (value !== null && String(value).trim() !== '' && (!Number.isFinite(Number(value)) || Number(value) < 0)) {
+        errors[name] = 'Nilai mesti berupa nombor bukan negatif.';
+      }
+    });
+
+    return { valid: Object.keys(errors).length === 0, errors };
   }
 
   window.RentalFormValidator = { validateForm };

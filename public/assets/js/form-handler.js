@@ -1,6 +1,5 @@
 // public/assets/js/form-handler.js
-// Orchestrates form submit: validation → cost preview → POST → response rendering.
-// TODO: Implement. See docs/ARCHITECTURE.md §5.2.
+// Orchestrates validation, cost preview, JSON submission, and response rendering.
 
 'use strict';
 
@@ -12,6 +11,57 @@
 
   function formatCurrency(value) {
     return `RM ${Number(value).toFixed(2)}`;
+  }
+
+  function getFieldGroup(form, name) {
+    const field = form.elements[name];
+    const firstField = field instanceof RadioNodeList ? field[0] : field;
+    return firstField ? firstField.closest('.field-group') : null;
+  }
+
+  function clearClientErrors(form) {
+    form.querySelectorAll('[data-client-error]').forEach((element) => element.remove());
+    form.querySelectorAll('.has-error').forEach((group) => group.classList.remove('has-error'));
+    form.querySelectorAll('.is-invalid').forEach((field) => {
+      field.classList.remove('is-invalid');
+      field.removeAttribute('aria-invalid');
+    });
+  }
+
+  function renderValidationErrors(form, errors) {
+    clearClientErrors(form);
+    Object.entries(errors).forEach(([name, message]) => {
+      const group = getFieldGroup(form, name);
+      if (!group) {
+        return;
+      }
+      const field = form.elements[name];
+      const firstField = field instanceof RadioNodeList ? field[0] : field;
+      const error = document.createElement('p');
+      error.className = 'field-error';
+      error.dataset.clientError = 'true';
+      error.id = `${name}-client-error`;
+      error.setAttribute('role', 'alert');
+      error.textContent = message;
+      group.classList.add('has-error');
+      if (firstField) {
+        firstField.classList.add('is-invalid');
+        firstField.setAttribute('aria-invalid', 'true');
+        firstField.setAttribute('aria-describedby', error.id);
+      }
+      group.appendChild(error);
+    });
+  }
+
+  function renderAlert(form, className, message) {
+    form.parentNode.querySelectorAll('[data-form-alert]').forEach((element) => element.remove());
+    const alert = document.createElement('div');
+    alert.className = `alert ${className}`;
+    alert.dataset.formAlert = 'true';
+    alert.setAttribute('role', className === 'alert-success' ? 'status' : 'alert');
+    alert.setAttribute('aria-live', 'polite');
+    alert.textContent = message;
+    form.parentNode.insertBefore(alert, form);
   }
 
   function updatePreview(form) {
@@ -46,6 +96,57 @@
       const field = form.elements[name];
       if (field) {
         field.addEventListener('input', () => updatePreview(form));
+      }
+    });
+
+    form.addEventListener('input', () => clearClientErrors(form));
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const submitButton = form.querySelector('button[type="submit"]');
+      const validation = window.RentalFormValidator.validateForm(new FormData(form));
+
+      if (!validation.valid) {
+        renderValidationErrors(form, validation.errors);
+        const firstError = form.querySelector('.is-invalid');
+        if (firstError) {
+          firstError.focus();
+        }
+        return;
+      }
+
+      clearClientErrors(form);
+      renderAlert(form, 'alert-success', 'Permohonan sedang dihantar...');
+      if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.setAttribute('aria-busy', 'true');
+      }
+
+      try {
+        const response = await fetch(form.action, {
+          method: 'POST',
+          body: new FormData(form),
+          headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        });
+        const payload = await response.json();
+
+        if (!response.ok || payload.success !== true) {
+          if (payload.errors) {
+            renderValidationErrors(form, payload.errors);
+            renderAlert(form, 'alert-danger', 'Sila semak medan yang ditandakan.');
+          } else {
+            renderAlert(form, 'alert-danger', payload.error || 'Permohonan tidak dapat dihantar.');
+          }
+          return;
+        }
+
+        renderAlert(form, 'alert-success', `Permohonan berjaya dihantar. No. Rujukan: ${payload.reference_no}`);
+      } catch (error) {
+        renderAlert(form, 'alert-danger', 'Sambungan gagal. Sila cuba lagi.');
+      } finally {
+        if (submitButton) {
+          submitButton.disabled = false;
+          submitButton.removeAttribute('aria-busy');
+        }
       }
     });
 

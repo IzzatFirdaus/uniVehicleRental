@@ -27,21 +27,15 @@ final class Database
             return self::$instance;
         }
 
-        $config ??= require __DIR__ . '/../Config/database.php';
+        $config ??= require __DIR__ . '/../Config/database_sqlite.php';
 
-        $dsn = sprintf(
-            'mysql:host=%s;port=%d;dbname=%s;charset=%s',
-            $config['host'],
-            $config['port'],
-            $config['dbname'],
-            $config['charset']
-        );
+        $dsn = $config['dsn'] ?? 'sqlite:' . __DIR__ . '/../../data/uitm_vehicle_rental.sqlite';
 
         try {
             self::$instance = new PDO(
                 $dsn,
-                $config['user'],
-                $config['pass'],
+                null,
+                null,
                 [
                     PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
                     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,

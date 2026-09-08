@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 	<div class="payment-notice" role="note">
 		<strong>Bayaran melalui Bank Islam</strong>
-		<p>No. akaun: <span class="account-number"><?= htmlspecialchars(BANK_ACCOUNT_NUMBER, ENT_QUOTES, 'UTF-8') ?></span></p>
+		<p>No. akaun: <span class="account-number" id="bank-account-number"><?= htmlspecialchars(BANK_ACCOUNT_NUMBER, ENT_QUOTES, 'UTF-8') ?></span> <button class="button button--ghost" type="button" data-copy-target="bank-account-number" aria-label="Salin nombor akaun">Salin</button></p>
 		<p>Perkhidmatan sewaan diberikan selepas bayaran dan resit diterima oleh pihak pejabat.</p>
 	</div>
 
