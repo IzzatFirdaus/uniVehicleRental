@@ -198,4 +198,3 @@ $hasError = static fn(string $key): string => empty($errors[$key]) ? '' : ' has-
 <script src="assets/js/cost-calculator.js"></script>
 <script src="assets/js/form-validator.js"></script>
 <script src="assets/js/form-handler.js"></script>
-<script src="assets/js/app.js"></script>
