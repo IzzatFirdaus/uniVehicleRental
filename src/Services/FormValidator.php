@@ -26,7 +26,12 @@ final class FormValidator
         'noPekerja',
         'noTelefon',
         'tarikhSewaan',
+        'masaMula',
+        'masaTamat',
+        'masaBertolak',
+        'masaBalik',
         'tempatMenunggu',
+        'destinasi',
     ];
 
     /**
@@ -67,19 +72,30 @@ final class FormValidator
             $errors['masaTamat'] = $timeError;
         }
 
-        // ---- 4. Non-negative numerics (KM / hours / diesel / petrol) ----
+        // Validate non-negative quantities, positive diesel price, and positive rental days.
         $numericChecks = [
-            'jarakSebenar'        => 'Jarak',
-            'jamSebenar'          => 'Jam',
-            'hargaDieselSemasa'   => 'Harga diesel',
-            'hargaPetrolSemasa'   => 'Harga petrol',
+            'jarakSebenar'      => 'Jarak',
+            'jamSebenar'        => 'Jam',
+            'hargaPetrolSemasa' => 'Harga petrol',
         ];
         foreach ($numericChecks as $field => $label) {
             if (!isset($data[$field]) || $data[$field] === '' || $data[$field] === null) {
-                continue; // optional office-side fields — skip when absent
+                continue;
             }
             if (!$this->isNonNegativeNumeric($data[$field])) {
                 $errors[$field] = $label . ' mesti berupa nombor bukan negatif.';
+            }
+        }
+
+        if (isset($data['hargaDieselSemasa']) && $data['hargaDieselSemasa'] !== '' && $data['hargaDieselSemasa'] !== null) {
+            if (!$this->isPositiveNumeric($data['hargaDieselSemasa'])) {
+                $errors['hargaDieselSemasa'] = 'Harga diesel mestilah melebihi 0.';
+            }
+        }
+
+        if (isset($data['jumlahHari']) && $data['jumlahHari'] !== '' && $data['jumlahHari'] !== null) {
+            if (!$this->isPositiveInteger($data['jumlahHari'])) {
+                $errors['jumlahHari'] = 'Jumlah hari mestilah sekurang-kurangnya 1.';
             }
         }
 
@@ -104,6 +120,8 @@ final class FormValidator
 
     /**
      * time_until strictly greater than time_from (both "HH:MM").
+     * Validates each value as a real clock time (00:00–23:59) using
+     * DateTime::createFromFormat so strings like "25:00" or "09:61" are rejected.
      * Midnight wrap-around is out of scope for MVP per docs §7.
      */
     private function validateTimeRange(string $from, string $until): ?string
@@ -111,13 +129,23 @@ final class FormValidator
         if ($from === '' || $until === '') {
             return null; // handled by required-field pass if applicable
         }
-        if (!preg_match('/^\d{2}:\d{2}$/', $from) || !preg_match('/^\d{2}:\d{2}$/', $until)) {
+        if (!$this->isValidTime($from) || !$this->isValidTime($until)) {
             return 'Masa tidak sah.';
         }
-        if (strcmp($until, $from) <= 0) {
+        if ($until <= $from) {
             return 'Masa tamat mestilah selepas masa mula.';
         }
         return null;
+    }
+
+    /**
+     * Returns true only if $value is a zero-padded "HH:MM" string representing
+     * a real clock time (hours 00–23, minutes 00–59).
+     */
+    private function isValidTime(string $value): bool
+    {
+        $parsed = \DateTime::createFromFormat('H:i', $value);
+        return $parsed !== false && $parsed->format('H:i') === $value;
     }
 
     /**
@@ -130,6 +158,34 @@ final class FormValidator
         }
         if (is_string($value) && is_numeric($value)) {
             return (float) $value >= 0;
+        }
+        return false;
+    }
+
+    /**
+     * Accepts numeric strings, ints, or floats > 0.
+     */
+    private function isPositiveNumeric(mixed $value): bool
+    {
+        if (is_int($value) || is_float($value)) {
+            return $value > 0;
+        }
+        if (is_string($value) && is_numeric($value)) {
+            return (float) $value > 0;
+        }
+        return false;
+    }
+
+    /**
+     * Accepts integers >= 1 or digit-only strings representing an integer >= 1.
+     */
+    private function isPositiveInteger(mixed $value): bool
+    {
+        if (is_int($value)) {
+            return $value >= 1;
+        }
+        if (is_string($value) && ctype_digit($value)) {
+            return (int) $value >= 1;
         }
         return false;
     }

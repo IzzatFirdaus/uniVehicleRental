@@ -43,8 +43,41 @@ final class RentalFormController
      */
     public function submit(): void
     {
-        $data     = $_POST;
+        $data      = $_POST;
         $wantsJson = $this->clientWantsJson();
+
+        // Validate CSRF token when session is active or available.
+        if (session_status() === PHP_SESSION_ACTIVE || session_status() === PHP_SESSION_NONE) {
+            if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+                session_start([
+                    'cookie_httponly' => true,
+                    'cookie_samesite' => 'Lax',
+                ]);
+            }
+            $submittedToken = $data['csrf_token'] ?? '';
+            $sessionToken   = $_SESSION['csrf_token'] ?? '';
+            if (
+                !is_string($submittedToken)
+                || !is_string($sessionToken)
+                || $sessionToken === ''
+                || !hash_equals($sessionToken, $submittedToken)
+            ) {
+                if ($wantsJson) {
+                    $this->respondJson(403, [
+                        'success' => false,
+                        'error'   => 'Sesi telah tamat atau token keselamatan tidak sah. Sila muat semula halaman.',
+                    ]);
+                    return;
+                }
+                if (!headers_sent()) {
+                    http_response_code(403);
+                }
+                echo '<div class="alert alert-danger" role="alert">'
+                    . 'Sesi telah tamat atau token keselamatan tidak sah. Sila muat semula halaman.'
+                    . '</div>';
+                return;
+            }
+        }
 
         $validation = $this->validator->validate($data);
         if (!$validation['valid']) {
@@ -58,7 +91,7 @@ final class RentalFormController
         $hours     = isset($data['jamSebenar']) && $data['jamSebenar'] !== '' ? (float) $data['jamSebenar'] : 0.0;
         $km        = isset($data['jarakSebenar']) && $data['jarakSebenar'] !== '' ? (float) $data['jarakSebenar'] : 0.0;
         $fuelPrice = isset($data['hargaDieselSemasa']) && $data['hargaDieselSemasa'] !== '' ? (float) $data['hargaDieselSemasa'] : 0.0;
-        $days      = isset($data['jumlahHari']) && $data['jumlahHari'] !== '' ? (int) $data['jumlahHari'] : 1;
+        $days      = isset($data['jumlahHari']) && $data['jumlahHari'] !== '' ? max(1, (int) $data['jumlahHari']) : 1;
 
         $costs = $this->calculator->calculate($hours, $km, $fuelPrice, $days);
 
@@ -72,11 +105,17 @@ final class RentalFormController
             return;
         }
 
+        // Rotate CSRF token after successful submission to prevent replay attacks.
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        }
+
         if ($wantsJson) {
             $this->respondJson(200, [
                 'success'      => true,
                 'reference_no' => $referenceNo,
                 'costs'        => $costs,
+                'csrf_token'   => $_SESSION['csrf_token'] ?? null,
             ]);
             return;
         }
@@ -128,6 +167,7 @@ final class RentalFormController
 
     private function respondServerError(bool $wantsJson, string $debugMessage): void
     {
+        error_log('[RentalFormController] Submission failure: ' . $debugMessage);
         if ($wantsJson) {
             $this->respondJson(500, [
                 'success' => false,
@@ -135,7 +175,9 @@ final class RentalFormController
             ]);
             return;
         }
-        http_response_code(500);
+        if (!headers_sent()) {
+            http_response_code(500);
+        }
         echo '<div class="alert alert-danger" role="alert">'
              . 'Sistem sedang sibuk. Sila cuba sebentar lagi.'
              . '</div>';
@@ -146,8 +188,10 @@ final class RentalFormController
      */
     private function respondJson(int $status, array $payload): void
     {
-        http_response_code($status);
-        header('Content-Type: application/json; charset=utf-8');
+        if (!headers_sent()) {
+            http_response_code($status);
+            header('Content-Type: application/json; charset=utf-8');
+        }
         echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
     }
 }

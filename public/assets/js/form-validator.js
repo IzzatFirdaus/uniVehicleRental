@@ -49,12 +49,22 @@
       errors.masaTamat = 'Masa tamat mestilah selepas masa mula.';
     }
 
-    ['jarakSebenar', 'jamSebenar', 'hargaDieselSemasa', 'hargaPetrolSemasa'].forEach((name) => {
+    ['jarakSebenar', 'jamSebenar', 'hargaPetrolSemasa'].forEach((name) => {
       const value = formData.get(name);
       if (value !== null && String(value).trim() !== '' && (!Number.isFinite(Number(value)) || Number(value) < 0)) {
         errors[name] = 'Nilai mesti berupa nombor bukan negatif.';
       }
     });
+
+    const diesel = formData.get('hargaDieselSemasa');
+    if (diesel !== null && String(diesel).trim() !== '' && (!Number.isFinite(Number(diesel)) || Number(diesel) <= 0)) {
+      errors.hargaDieselSemasa = 'Harga diesel mestilah melebihi 0.';
+    }
+
+    const days = formData.get('jumlahHari');
+    if (days !== null && String(days).trim() !== '' && (!/^\d+$/.test(String(days).trim()) || Number(days) < 1)) {
+      errors.jumlahHari = 'Jumlah hari mestilah sekurang-kurangnya 1.';
+    }
 
     return { valid: Object.keys(errors).length === 0, errors };
   }

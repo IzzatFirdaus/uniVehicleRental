@@ -139,6 +139,10 @@
           return;
         }
 
+        if (payload.csrf_token && form.elements['csrf_token']) {
+          form.elements['csrf_token'].value = payload.csrf_token;
+        }
+
         renderAlert(form, 'alert-success', `Permohonan berjaya dihantar. No. Rujukan: ${payload.reference_no}`);
       } catch (error) {
         renderAlert(form, 'alert-danger', 'Sambungan gagal. Sila cuba lagi.');

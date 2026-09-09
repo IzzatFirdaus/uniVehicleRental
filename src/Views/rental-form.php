@@ -34,6 +34,7 @@ $hasError = static fn(string $key): string => empty($errors[$key]) ? '' : ' has-
 <?php endif; ?>
 
 <form id="rentalForm" class="rental-form" method="post" action="form.php" novalidate>
+     <input type="hidden" name="csrf_token" value="<?= $e($_SESSION['csrf_token'] ?? '') ?>">
      <fieldset>
           <legend>A. Butiran permohonan</legend>
           <div class="field-grid field-grid--two">

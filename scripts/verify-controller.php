@@ -62,6 +62,15 @@ $prop->setValue(null, $sqlite);
 
 ob_end_clean(); // Discard any setup warnings.
 
+// --- Mock server environment variables ---------------------------------
+$_SERVER['HTTP_HOST']   = 'localhost';
+$_SERVER['REQUEST_URI'] = '/form.php';
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+$_SESSION['csrf_token'] = 'test-token-12345';
+
 // --- Test 1: GET /form.php renders HTML, no exceptions ----------------
 $_SERVER['REQUEST_METHOD'] = 'GET';
 $_POST = [];
@@ -77,6 +86,7 @@ echo "  PASS  RentalFormController::show() renders HTML (" . strlen($out) . " by
 
 // --- Test 2: POST /form.php with valid data returns JSON (AJAX) -------
 $validPayload = [
+    'csrf_token'        => 'test-token-12345',
     'vehicleType'       => 'Bas',
     'namaPemohon'       => 'Pn. Aishah',
     'noPekerja'         => 'STAFF001',
@@ -114,10 +124,23 @@ assert(
     $json['costs']['grand_total'] === 2005.0,
     'Worked example must return 2005.0; got: ' . ($json['costs']['grand_total'] ?? 'null')
 );
-echo "  PASS  POST valid (JSON) returned ref=" . $json['reference_no'] . " total=2005.0\n";
+assert(
+    !empty($json['csrf_token']) && $json['csrf_token'] !== 'test-token-12345',
+    'CSRF token must rotate on success'
+);
+echo "  PASS  POST valid (JSON) returned ref=" . $json['reference_no'] . " total=2005.0 and rotated CSRF token\n";
 
-// --- Test 3: POST /form.php with invalid data returns errors ---------
-$_POST = ['vehicleType' => 'Bas'];
+// --- Test 3: POST /form.php with invalid CSRF token is rejected -------
+$_POST = array_merge($validPayload, ['csrf_token' => 'invalid-tampered-token']);
+ob_start();
+$controller->submit();
+$out = ob_get_clean();
+$json = json_decode($out, true);
+assert(is_array($json) && ($json['success'] ?? true) === false, 'Tampered CSRF token must be rejected');
+echo "  PASS  POST with invalid CSRF token rejected with 403\n";
+
+// --- Test 4: POST /form.php with missing required fields returns errors
+$_POST = ['csrf_token' => $_SESSION['csrf_token'], 'vehicleType' => 'Bas'];
 ob_start();
 $controller->submit();
 $out = ob_get_clean();
@@ -129,7 +152,21 @@ assert(isset($json['errors']['namaPemohon']), 'errors.namaPemohon must be presen
 assert(isset($json['errors']['noPekerja']),   'errors.noPekerja must be present');
 echo "  PASS  POST invalid (JSON) returned errors: " . implode(', ', array_keys($json['errors'])) . "\n";
 
-// --- Test 4: ProfileController::show() renders profile HTML ----------
+// --- Test 5: POST /form.php with diesel <= 0 and jumlahHari < 1 rejects
+$_POST = array_merge($validPayload, [
+    'csrf_token'        => $_SESSION['csrf_token'],
+    'hargaDieselSemasa' => '0',
+    'jumlahHari'        => '0',
+]);
+ob_start();
+$controller->submit();
+$out = ob_get_clean();
+$json = json_decode($out, true);
+assert(isset($json['errors']['hargaDieselSemasa']), 'hargaDieselSemasa <= 0 must fail validation');
+assert(isset($json['errors']['jumlahHari']), 'jumlahHari < 1 must fail validation');
+echo "  PASS  POST with diesel <= 0 and jumlahHari < 1 correctly rejected by FormValidator\n";
+
+// --- Test 6: ProfileController::show() renders profile HTML ----------
 $_SERVER['REQUEST_METHOD'] = 'GET';
 ob_start();
 (new \App\Controllers\ProfileController())->show();

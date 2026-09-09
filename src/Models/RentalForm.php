@@ -70,13 +70,11 @@ final class RentalForm
      */
     public function create(array $data): string
     {
-        // First INSERT with an empty reference_no as a placeholder slot,
-        // then UPDATE with the real value derived from lastInsertId().
-        // This avoids the race condition where two concurrent inserts
-        // both see MAX(id) = N and try to write BK-YYYY-(N+1).
-        //
-        // Alternative: use a UNIQUE-collision retry loop. The two-step
-        // approach is simpler given InnoDB's auto-increment guarantees.
+        // Two-step write wrapped in a transaction:
+        //   1. INSERT with a placeholder reference_no (satisfies NOT NULL).
+        //   2. UPDATE with the authoritative BK-YYYY-NNNNN derived from lastInsertId().
+        // The transaction guarantees no orphan BK-YYYY-PENDING row survives a crash
+        // or exception between the two statements.
         $placeholderRef = sprintf('BK-%d-PENDING', (int) date('Y'));
 
         $sql = 'INSERT INTO rental_forms (
@@ -151,20 +149,28 @@ final class RentalForm
         $bind('driver_2_name',          $data['namaPemandu2'] ?? null);
         $bind('ip_address',             $data['ip_address'] ?? null);
 
-        if (!$stmt->execute()) {
-            throw new RuntimeException('Failed to insert rental form.');
+        $this->db->beginTransaction();
+        try {
+            if (!$stmt->execute()) {
+                throw new RuntimeException('Failed to insert rental form.');
+            }
+
+            $newId = (int) $this->db->lastInsertId();
+            $referenceNo = $this->buildReferenceNo($newId);
+
+            // Backfill the authoritative reference number.
+            $update = $this->db->prepare(
+                'UPDATE rental_forms SET reference_no = :ref WHERE id = :id'
+            );
+            $update->bindValue(':ref', $referenceNo, PDO::PARAM_STR);
+            $update->bindValue(':id', $newId, PDO::PARAM_INT);
+            $update->execute();
+
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw new RuntimeException('Failed to create rental form: ' . $e->getMessage(), 0, $e);
         }
-
-        $newId = (int) $this->db->lastInsertId();
-        $referenceNo = $this->buildReferenceNo($newId);
-
-        // Backfill the authoritative reference number.
-        $update = $this->db->prepare(
-            'UPDATE rental_forms SET reference_no = :ref WHERE id = :id'
-        );
-        $update->bindValue(':ref', $referenceNo, PDO::PARAM_STR);
-        $update->bindValue(':id', $newId, PDO::PARAM_INT);
-        $update->execute();
 
         return $referenceNo;
     }
