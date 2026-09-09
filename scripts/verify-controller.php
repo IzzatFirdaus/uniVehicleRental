@@ -39,6 +39,7 @@ $sqlite->exec(
     . "applicant_id TEXT NOT NULL,"
     . "contact_phone TEXT NOT NULL,"
     . "rental_date TEXT NOT NULL,"
+    . "rental_end_date TEXT,"
     . "time_from TEXT NOT NULL, time_until TEXT NOT NULL,"
     . "waiting_place TEXT NOT NULL,"
     . "departure_time TEXT NOT NULL, return_time TEXT NOT NULL,"
@@ -69,7 +70,8 @@ $_SERVER['REQUEST_URI'] = '/form.php';
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
-$_SESSION['csrf_token'] = 'test-token-12345';
+$_SESSION['csrf_token']       = 'test-token-12345';
+$_SESSION['submission_nonce'] = 'test-nonce-12345';
 
 // --- Test 1: GET /form.php renders HTML, no exceptions ----------------
 $_SERVER['REQUEST_METHOD'] = 'GET';
@@ -84,14 +86,18 @@ assert(
 );
 echo "  PASS  RentalFormController::show() renders HTML (" . strlen($out) . " bytes)\n";
 
-// --- Test 2: POST /form.php with valid data returns JSON (AJAX) -------
+// --- Test 2: POST /form.php with valid data derives days dynamically --
+// Note: We send tarikhSewaan (+5 days) and tarikhKembali (+6 days) = 2 days.
+// We intentionally send spoofed jumlahHari = 999 to verify the server derives 2 days.
 $validPayload = [
     'csrf_token'        => 'test-token-12345',
+    'submission_nonce'  => 'test-nonce-12345',
     'vehicleType'       => 'Bas',
     'namaPemohon'       => 'Pn. Aishah',
     'noPekerja'         => 'STAFF001',
     'noTelefon'         => '0123456789',
     'tarikhSewaan'      => date('Y-m-d', strtotime('+5 days')),
+    'tarikhKembali'     => date('Y-m-d', strtotime('+6 days')),
     'tempatMenunggu'    => 'UiTM Shah Alam',
     'masaMula'          => '08:00',
     'masaTamat'         => '14:00',
@@ -101,7 +107,7 @@ $validPayload = [
     'jamSebenar'        => '30',
     'jarakSebenar'      => '800',
     'hargaDieselSemasa' => '2.05',
-    'jumlahHari'        => '2',
+    'jumlahHari'        => '999', // Client-spoofed: must be ignored by server
 ];
 
 $_SERVER['REQUEST_METHOD'] = 'POST';
@@ -121,17 +127,34 @@ assert(
     'reference_no must match BK-YYYY-NNNNN; got: ' . $json['reference_no']
 );
 assert(
-    $json['costs']['grand_total'] === 2005.0,
-    'Worked example must return 2005.0; got: ' . ($json['costs']['grand_total'] ?? 'null')
+    $json['days'] === 2,
+    'Server must derive 2 days dynamically from date boundaries, ignoring spoofed 999; got: ' . ($json['days'] ?? 'null')
 );
 assert(
-    !empty($json['csrf_token']) && $json['csrf_token'] !== 'test-token-12345',
-    'CSRF token must rotate on success'
+    $json['costs']['grand_total'] === 2005.0,
+    'Worked example with derived 2 days must return 2005.0; got: ' . ($json['costs']['grand_total'] ?? 'null')
 );
-echo "  PASS  POST valid (JSON) returned ref=" . $json['reference_no'] . " total=2005.0 and rotated CSRF token\n";
+assert(
+    !empty($json['submission_nonce']) && $json['submission_nonce'] !== 'test-nonce-12345',
+    'submission_nonce must rotate on success'
+);
+echo "  PASS  POST valid (JSON) derived days=2 dynamically (ignored spoofed jumlahHari), total=2005.0\n";
 
-// --- Test 3: POST /form.php with invalid CSRF token is rejected -------
-$_POST = array_merge($validPayload, ['csrf_token' => 'invalid-tampered-token']);
+// --- Test 3: Double-submit with consumed nonce is rejected (HTTP 409) -
+$_POST = $validPayload; // Using old consumed nonce 'test-nonce-12345'
+ob_start();
+$controller->submit();
+$out = ob_get_clean();
+$json = json_decode($out, true);
+assert(is_array($json) && ($json['success'] ?? true) === false, 'Double-submit must be rejected');
+echo "  PASS  Double-submit rejected with HTTP 409 Conflict\n";
+
+// --- Test 4: POST /form.php with invalid CSRF token is rejected -------
+$_SESSION['submission_nonce'] = 'fresh-nonce-1';
+$_POST = array_merge($validPayload, [
+    'csrf_token'       => 'invalid-tampered-token',
+    'submission_nonce' => 'fresh-nonce-1',
+]);
 ob_start();
 $controller->submit();
 $out = ob_get_clean();
@@ -139,8 +162,13 @@ $json = json_decode($out, true);
 assert(is_array($json) && ($json['success'] ?? true) === false, 'Tampered CSRF token must be rejected');
 echo "  PASS  POST with invalid CSRF token rejected with 403\n";
 
-// --- Test 4: POST /form.php with missing required fields returns errors
-$_POST = ['csrf_token' => $_SESSION['csrf_token'], 'vehicleType' => 'Bas'];
+// --- Test 5: POST /form.php with missing required fields returns errors
+$_SESSION['submission_nonce'] = 'fresh-nonce-2';
+$_POST = [
+    'csrf_token'       => $_SESSION['csrf_token'],
+    'submission_nonce' => 'fresh-nonce-2',
+    'vehicleType'      => 'Bas',
+];
 ob_start();
 $controller->submit();
 $out = ob_get_clean();
@@ -152,21 +180,36 @@ assert(isset($json['errors']['namaPemohon']), 'errors.namaPemohon must be presen
 assert(isset($json['errors']['noPekerja']),   'errors.noPekerja must be present');
 echo "  PASS  POST invalid (JSON) returned errors: " . implode(', ', array_keys($json['errors'])) . "\n";
 
-// --- Test 5: POST /form.php with diesel <= 0 and jumlahHari < 1 rejects
+// --- Test 6: POST /form.php with diesel <= 0 rejects ------------------
+$_SESSION['submission_nonce'] = 'fresh-nonce-3';
 $_POST = array_merge($validPayload, [
     'csrf_token'        => $_SESSION['csrf_token'],
+    'submission_nonce'  => 'fresh-nonce-3',
     'hargaDieselSemasa' => '0',
-    'jumlahHari'        => '0',
 ]);
 ob_start();
 $controller->submit();
 $out = ob_get_clean();
 $json = json_decode($out, true);
 assert(isset($json['errors']['hargaDieselSemasa']), 'hargaDieselSemasa <= 0 must fail validation');
-assert(isset($json['errors']['jumlahHari']), 'jumlahHari < 1 must fail validation');
-echo "  PASS  POST with diesel <= 0 and jumlahHari < 1 correctly rejected by FormValidator\n";
+echo "  PASS  POST with diesel <= 0 correctly rejected by FormValidator\n";
 
-// --- Test 6: ProfileController::show() renders profile HTML ----------
+// --- Test 7: POST /form.php with tarikhKembali < tarikhSewaan rejects -
+$_SESSION['submission_nonce'] = 'fresh-nonce-4';
+$_POST = array_merge($validPayload, [
+    'csrf_token'        => $_SESSION['csrf_token'],
+    'submission_nonce'  => 'fresh-nonce-4',
+    'tarikhSewaan'      => '2026-10-10',
+    'tarikhKembali'     => '2026-10-08',
+]);
+ob_start();
+$controller->submit();
+$out = ob_get_clean();
+$json = json_decode($out, true);
+assert(isset($json['errors']['tarikhKembali']), 'tarikhKembali before tarikhSewaan must fail validation');
+echo "  PASS  POST with tarikhKembali < tarikhSewaan correctly rejected by FormValidator\n";
+
+// --- Test 8: ProfileController::show() renders profile HTML ----------
 $_SERVER['REQUEST_METHOD'] = 'GET';
 ob_start();
 (new \App\Controllers\ProfileController())->show();

@@ -43,6 +43,15 @@
       }
     }
 
+    const returnDate = String(formData.get('tarikhKembali') || '').trim();
+    if (returnDate !== '') {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(returnDate)) {
+        errors.tarikhKembali = 'Tarikh kembali tidak sah.';
+      } else if (rentalDate !== '' && returnDate < rentalDate) {
+        errors.tarikhKembali = 'Tarikh kembali mestilah sama atau selepas tarikh sewaan.';
+      }
+    }
+
     const timeFrom = String(formData.get('masaMula') || '');
     const timeUntil = String(formData.get('masaTamat') || '');
     if (timeFrom !== '' && timeUntil !== '' && timeUntil <= timeFrom) {

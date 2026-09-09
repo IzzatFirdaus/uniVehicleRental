@@ -32,6 +32,9 @@ final class RentalFormController
      */
     public function show(array $data = [], array $errors = []): void
     {
+        $flash = $_SESSION['flash_submission'] ?? null;
+        unset($_SESSION['flash_submission']);
+
         $title = 'Borang Sewaan Kenderaan UiTM';
         require __DIR__ . '/../Views/partials/header.php';
         require __DIR__ . '/../Views/rental-form.php';
@@ -46,14 +49,16 @@ final class RentalFormController
         $data      = $_POST;
         $wantsJson = $this->clientWantsJson();
 
-        // Validate CSRF token when session is active or available.
-        if (session_status() === PHP_SESSION_ACTIVE || session_status() === PHP_SESSION_NONE) {
-            if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
-                session_start([
-                    'cookie_httponly' => true,
-                    'cookie_samesite' => 'Lax',
-                ]);
-            }
+        // Ensure session is started for security checks.
+        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+            session_start([
+                'cookie_httponly' => true,
+                'cookie_samesite' => 'Lax',
+            ]);
+        }
+
+        // Validate CSRF token.
+        if (session_status() === PHP_SESSION_ACTIVE) {
             $submittedToken = $data['csrf_token'] ?? '';
             $sessionToken   = $_SESSION['csrf_token'] ?? '';
             if (
@@ -77,6 +82,32 @@ final class RentalFormController
                     . '</div>';
                 return;
             }
+
+            // Check submission idempotency token (nonce) to prevent duplicate submissions.
+            $submittedNonce = $data['submission_nonce'] ?? '';
+            $sessionNonce   = $_SESSION['submission_nonce'] ?? '';
+            if (
+                !is_string($submittedNonce)
+                || $submittedNonce === ''
+                || !is_string($sessionNonce)
+                || $sessionNonce === ''
+                || !hash_equals($sessionNonce, $submittedNonce)
+            ) {
+                if ($wantsJson) {
+                    $this->respondJson(409, [
+                        'success' => false,
+                        'error'   => 'Permohonan ini telah dihantar atau token tidak sah. Sila muat semula halaman untuk menghantar borang baharu.',
+                    ]);
+                    return;
+                }
+                if (!headers_sent()) {
+                    http_response_code(409);
+                }
+                echo '<div class="alert alert-warning" role="alert">'
+                    . 'Permohonan ini telah diproses sebelum ini. Sila muat semula halaman untuk menghantar borang baharu.'
+                    . '</div>';
+                return;
+            }
         }
 
         $validation = $this->validator->validate($data);
@@ -85,15 +116,21 @@ final class RentalFormController
             return;
         }
 
-        // Compute costs server-side. Officer fields (jarak, harga, etc.) may
-        // be null at submission time; default to 0 so the cost engine runs
-        // and produces a non-null cost preview for the applicant.
+        // Derive duration dynamically from rental date boundaries (server-authoritative).
+        // Remove trust from client-supplied $_POST['jumlahHari'].
+        $days = $this->deriveRentalDays(
+            (string) ($data['tarikhSewaan'] ?? ''),
+            (string) ($data['tarikhKembali'] ?? '')
+        );
+
         $hours     = isset($data['jamSebenar']) && $data['jamSebenar'] !== '' ? (float) $data['jamSebenar'] : 0.0;
         $km        = isset($data['jarakSebenar']) && $data['jarakSebenar'] !== '' ? (float) $data['jarakSebenar'] : 0.0;
         $fuelPrice = isset($data['hargaDieselSemasa']) && $data['hargaDieselSemasa'] !== '' ? (float) $data['hargaDieselSemasa'] : 0.0;
-        $days      = isset($data['jumlahHari']) && $data['jumlahHari'] !== '' ? max(1, (int) $data['jumlahHari']) : 1;
 
         $costs = $this->calculator->calculate($hours, $km, $fuelPrice, $days);
+
+        // Record the derived days in the data array for persistence.
+        $data['jumlahHari'] = $days;
 
         // Stamp the IP from server side (never trust client-supplied value).
         $data['ip_address'] = $_SERVER['REMOTE_ADDR'] ?? null;
@@ -105,29 +142,65 @@ final class RentalFormController
             return;
         }
 
-        // Rotate CSRF token after successful submission to prevent replay attacks.
+        // Invalidate used submission nonce and rotate tokens.
         if (session_status() === PHP_SESSION_ACTIVE) {
-            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+            $_SESSION['csrf_token']       = bin2hex(random_bytes(32));
+            $_SESSION['submission_nonce'] = bin2hex(random_bytes(16));
         }
 
         if ($wantsJson) {
             $this->respondJson(200, [
-                'success'      => true,
-                'reference_no' => $referenceNo,
-                'costs'        => $costs,
-                'csrf_token'   => $_SESSION['csrf_token'] ?? null,
+                'success'          => true,
+                'reference_no'     => $referenceNo,
+                'costs'            => $costs,
+                'days'             => $days,
+                'csrf_token'       => $_SESSION['csrf_token'] ?? null,
+                'submission_nonce' => $_SESSION['submission_nonce'] ?? null,
             ]);
             return;
         }
 
-        // HTML success page: redirect-friendly fallback would be a header
-        // redirect to a "thank you" page; for MVP we re-render with a flash.
+        // Post-Redirect-Get (PRG) pattern for standard HTML requests.
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            $_SESSION['flash_submission'] = [
+                'reference_no' => $referenceNo,
+                'costs'        => $costs,
+            ];
+        }
+
+        if (!headers_sent()) {
+            header('Location: form.php?submitted=1', true, 303);
+            exit;
+        }
+
         $this->show($data, []);
-        // Echo the success banner below the form for visual confirmation.
         echo '<div class="alert alert-success" role="status">'
             . 'Permohonan anda telah dihantar. No. Rujukan: '
             . htmlspecialchars($referenceNo, ENT_QUOTES, 'UTF-8')
             . '</div>';
+    }
+
+    /**
+     * Derive rental duration dynamically in whole days from start and optional return dates.
+     */
+    private function deriveRentalDays(string $startDateStr, string $endDateStr): int
+    {
+        $startDate = \DateTime::createFromFormat('Y-m-d', $startDateStr);
+        if ($startDate === false) {
+            return 1;
+        }
+
+        if ($endDateStr === '') {
+            return 1;
+        }
+
+        $endDate = \DateTime::createFromFormat('Y-m-d', $endDateStr);
+        if ($endDate === false || $endDate < $startDate) {
+            return 1;
+        }
+
+        $diff = $startDate->diff($endDate);
+        return ((int) $diff->days) + 1;
     }
 
     /**

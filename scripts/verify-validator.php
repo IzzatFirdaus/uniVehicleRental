@@ -2,80 +2,71 @@
 declare(strict_types=1);
 require __DIR__ . '/../src/Services/FormValidator.php';
 
+$baseValid = [
+    'vehicleType'    => 'Bas',
+    'namaPemohon'    => 'Pn. Aishah',
+    'noPekerja'      => 'STAFF001',
+    'noTelefon'      => '0123456789',
+    'tarikhSewaan'   => date('Y-m-d'),
+    'masaMula'       => '08:00',
+    'masaTamat'      => '14:00',
+    'masaBertolak'   => '08:30',
+    'masaBalik'      => '18:00',
+    'tempatMenunggu' => 'UiTM Shah Alam',
+    'destinasi'      => 'UiTM Machang',
+];
+
 $cases = [
-    ['label' => 'All valid',
-        'data' => [
-            'vehicleType'    => 'Bas',
-            'namaPemohon'    => 'Pn. Aishah',
-            'noPekerja'      => 'STAFF001',
-            'noTelefon'      => '0123456789',
-            'tarikhSewaan'   => date('Y-m-d'),
-            'tempatMenunggu' => 'UiTM Shah Alam',
-            'masaMula'       => '08:00',
-            'masaTamat'      => '14:00',
-        ],
+    ['label' => 'All valid (single day)',
+        'data' => $baseValid,
+        'expectValid' => true],
+
+    ['label' => 'All valid (multi-day with valid tarikhKembali)',
+        'data' => array_merge($baseValid, [
+            'tarikhKembali' => date('Y-m-d', strtotime('+3 days')),
+        ]),
         'expectValid' => true],
 
     ['label' => 'Missing applicant name',
-        'data' => [
-            'vehicleType'    => 'Bas',
-            'namaPemohon'    => '',
-            'noPekerja'      => 'STAFF001',
-            'noTelefon'      => '0123456789',
-            'tarikhSewaan'   => date('Y-m-d'),
-            'tempatMenunggu' => 'UiTM',
-        ],
+        'data' => array_merge($baseValid, ['namaPemohon' => '']),
         'expectValid' => false,
         'expectField' => 'namaPemohon'],
 
     ['label' => 'Past date rejected',
-        'data' => [
-            'vehicleType'    => 'Bas',
-            'namaPemohon'    => 'Test',
-            'noPekerja'      => 'S1',
-            'noTelefon'      => '0123456789',
-            'tarikhSewaan'   => '2000-01-01',
-            'tempatMenunggu' => 'UiTM',
-        ],
+        'data' => array_merge($baseValid, ['tarikhSewaan' => '2000-01-01']),
         'expectValid' => false,
         'expectField' => 'tarikhSewaan'],
 
+    ['label' => 'tarikhKembali before tarikhSewaan rejected',
+        'data' => array_merge($baseValid, [
+            'tarikhSewaan'  => '2026-10-10',
+            'tarikhKembali' => '2026-10-08',
+        ]),
+        'expectValid' => false,
+        'expectField' => 'tarikhKembali'],
+
     ['label' => 'time_until before time_from',
-        'data' => [
-            'vehicleType'    => 'Bas',
-            'namaPemohon'    => 'Test',
-            'noPekerja'      => 'S1',
-            'noTelefon'      => '0123456789',
-            'tarikhSewaan'   => date('Y-m-d'),
-            'tempatMenunggu' => 'UiTM',
-            'masaMula'       => '14:00',
-            'masaTamat'      => '08:00',
-        ],
+        'data' => array_merge($baseValid, [
+            'masaMula'  => '14:00',
+            'masaTamat' => '08:00',
+        ]),
         'expectValid' => false,
         'expectField' => 'masaTamat'],
 
     ['label' => 'Negative km rejected',
-        'data' => [
-            'vehicleType'    => 'Bas',
-            'namaPemohon'    => 'Test',
-            'noPekerja'      => 'S1',
-            'noTelefon'      => '0123456789',
-            'tarikhSewaan'   => date('Y-m-d'),
-            'tempatMenunggu' => 'UiTM',
-            'jarakSebenar'   => '-50',
-        ],
+        'data' => array_merge($baseValid, ['jarakSebenar' => '-50']),
         'expectValid' => false,
         'expectField' => 'jarakSebenar'],
 
+    ['label' => 'Diesel <= 0 rejected',
+        'data' => array_merge($baseValid, ['hargaDieselSemasa' => '0']),
+        'expectValid' => false,
+        'expectField' => 'hargaDieselSemasa'],
+
     ['label' => 'Future date ok',
-        'data' => [
-            'vehicleType'    => 'Bas',
-            'namaPemohon'    => 'Test',
-            'noPekerja'      => 'S1',
-            'noTelefon'      => '0123456789',
-            'tarikhSewaan'   => date('Y-m-d', strtotime('+5 days')),
-            'tempatMenunggu' => 'UiTM',
-        ],
+        'data' => array_merge($baseValid, [
+            'tarikhSewaan' => date('Y-m-d', strtotime('+5 days')),
+        ]),
         'expectValid' => true],
 ];
 

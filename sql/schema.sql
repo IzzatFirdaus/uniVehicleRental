@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS `rental_forms` (
 
     -- Section C: Rental Schedule
     `rental_date` DATE NOT NULL,
+    `rental_end_date` DATE DEFAULT NULL,
     `time_from` TIME NOT NULL,
     `time_until` TIME NOT NULL,
     `waiting_place` VARCHAR(255) NOT NULL,

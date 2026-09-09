@@ -38,6 +38,7 @@ CREATE TABLE rental_forms (
     applicant_id TEXT NOT NULL,
     contact_phone TEXT NOT NULL,
     rental_date TEXT NOT NULL,
+    rental_end_date TEXT,
     time_from TEXT NOT NULL, time_until TEXT NOT NULL,
     waiting_place TEXT NOT NULL,
     departure_time TEXT NOT NULL, return_time TEXT NOT NULL,
@@ -110,6 +111,22 @@ $all = $model->all();
 assert(count($all) === 1, 'all() should return 1 row');
 echo "  PASS  all() returns the inserted row\n";
 
+// Test unauthorized role rejection.
+try {
+    $model->updateOfficerFields((int) $row['id'], ['approvalStatus' => 'Approved'], 'Applicant');
+    assert(false, 'updateOfficerFields must reject Applicant role');
+} catch (\DomainException $e) {
+    echo "  PASS  updateOfficerFields rejects unauthorized role\n";
+}
+
+// Test invalid approval_status rejection.
+try {
+    $model->updateOfficerFields((int) $row['id'], ['approvalStatus' => 'HackedStatus'], 'Officer');
+    assert(false, 'updateOfficerFields must reject invalid status');
+} catch (\InvalidArgumentException $e) {
+    echo "  PASS  updateOfficerFields rejects invalid approval_status\n";
+}
+
 $ok = $model->updateOfficerFields(
     (int) $row['id'],
     [
@@ -122,14 +139,15 @@ $ok = $model->updateOfficerFields(
         'grand_total'       => 2005.0,
         'approvalStatus'    => 'Approved',
         'namaPemandu1'      => 'Encik Razak',
-    ]
+    ],
+    'Officer'
 );
-assert($ok === true, 'updateOfficerFields should return true');
+assert($ok === true, 'updateOfficerFields should return true for Officer role');
 $updated = $model->findById((int) $row['id']);
 assert($updated['approval_status'] === 'Approved');
 assert((int) $updated['actual_km'] === 800);
 assert($updated['driver_1_name'] === 'Encik Razak');
-echo "  PASS  updateOfficerFields persists officer-side changes\n";
+echo "  PASS  updateOfficerFields persists officer-side changes with authorized role\n";
 
 echo "\n  ALL STACK TESTS PASSED\n";
 echo "  (Note: JSON content-negotiation and full HTML render are tested manually in browser.)\n";

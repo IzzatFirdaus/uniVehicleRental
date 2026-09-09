@@ -64,16 +64,40 @@
     form.parentNode.insertBefore(alert, form);
   }
 
+  function calculateRentalDays(form) {
+    const startVal = readNumber(form, 'tarikhSewaan');
+    const returnVal = readNumber(form, 'tarikhKembali');
+    if (!startVal) {
+      return 1;
+    }
+    if (!returnVal || returnVal < startVal) {
+      return 1;
+    }
+    const startDate = new Date(`${startVal}T00:00:00`);
+    const returnDate = new Date(`${returnVal}T00:00:00`);
+    if (isNaN(startDate.getTime()) || isNaN(returnDate.getTime())) {
+      return 1;
+    }
+    const diffDays = Math.round((returnDate.getTime() - startDate.getTime()) / 86400000) + 1;
+    return Math.max(1, diffDays);
+  }
+
   function updatePreview(form) {
     if (!window.RentalCostCalculator) {
       return;
+    }
+
+    const derivedDays = calculateRentalDays(form);
+    const jumlahHariField = form.elements['jumlahHari'];
+    if (jumlahHariField) {
+      jumlahHariField.value = String(derivedDays);
     }
 
     const costs = window.RentalCostCalculator.calculateCosts({
       actualHours: readNumber(form, 'jamSebenar'),
       actualKm: readNumber(form, 'jarakSebenar'),
       dieselPrice: readNumber(form, 'hargaDieselSemasa'),
-      days: readNumber(form, 'jumlahHari'),
+      days: derivedDays,
     });
 
     document.getElementById('rentalCostPreview').textContent = formatCurrency(costs.rentalCost);
@@ -92,10 +116,11 @@
       return;
     }
 
-    ['jamSebenar', 'jarakSebenar', 'hargaDieselSemasa', 'jumlahHari'].forEach((name) => {
+    ['jamSebenar', 'jarakSebenar', 'hargaDieselSemasa', 'tarikhSewaan', 'tarikhKembali'].forEach((name) => {
       const field = form.elements[name];
       if (field) {
         field.addEventListener('input', () => updatePreview(form));
+        field.addEventListener('change', () => updatePreview(form));
       }
     });
 
@@ -141,6 +166,9 @@
 
         if (payload.csrf_token && form.elements['csrf_token']) {
           form.elements['csrf_token'].value = payload.csrf_token;
+        }
+        if (payload.submission_nonce && form.elements['submission_nonce']) {
+          form.elements['submission_nonce'].value = payload.submission_nonce;
         }
 
         renderAlert(form, 'alert-success', `Permohonan berjaya dihantar. No. Rujukan: ${payload.reference_no}`);

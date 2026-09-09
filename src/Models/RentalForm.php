@@ -82,7 +82,7 @@ final class RentalForm
                     vehicle_type, registration_number,
                     applicant_name, position, department, programme,
                     applicant_id, contact_phone,
-                    rental_date, time_from, time_until,
+                    rental_date, rental_end_date, time_from, time_until,
                     waiting_place, departure_time, return_time, destination,
                     actual_km, actual_hours,
                     current_diesel_price, current_petrol_price,
@@ -96,7 +96,7 @@ final class RentalForm
                     :vehicle_type, :registration_number,
                     :applicant_name, :position, :department, :programme,
                     :applicant_id, :contact_phone,
-                    :rental_date, :time_from, :time_until,
+                    :rental_date, :rental_end_date, :time_from, :time_until,
                     :waiting_place, :departure_time, :return_time, :destination,
                     :actual_km, :actual_hours,
                     :current_diesel_price, :current_petrol_price,
@@ -128,6 +128,7 @@ final class RentalForm
         $bind('applicant_id',           (string) ($data['noPekerja'] ?? ''));
         $bind('contact_phone',          (string) ($data['noTelefon'] ?? ''));
         $bind('rental_date',            (string) ($data['tarikhSewaan'] ?? ''));
+        $bind('rental_end_date',        !empty($data['tarikhKembali']) ? (string) $data['tarikhKembali'] : null);
         $bind('time_from',              $this->normaliseTime($data['masaMula'] ?? null));
         $bind('time_until',             $this->normaliseTime($data['masaTamat'] ?? null));
         $bind('waiting_place',          (string) ($data['tempatMenunggu'] ?? ''));
@@ -214,8 +215,31 @@ final class RentalForm
      * @param array<string, mixed> $data
      * @return bool
      */
-    public function updateOfficerFields(int $id, array $data): bool
+    /**
+     * Update office-use fields and approval status.
+     * Guarded: Requires an explicit officer/admin role or authorized session.
+     *
+     * @param int                  $id
+     * @param array<string, mixed> $data
+     * @param string|null          $userRole Explicit role override, or null to check session
+     * @return bool
+     * @throws \DomainException If unauthorized
+     * @throws \InvalidArgumentException If approval_status is invalid
+     */
+    public function updateOfficerFields(int $id, array $data, ?string $userRole = null): bool
     {
+        // Require explicit officer or admin privilege.
+        $role = $userRole ?? $_SESSION['user_role'] ?? $_SESSION['user']['role'] ?? null;
+        if ($role !== 'Officer' && $role !== 'Admin') {
+            throw new \DomainException('Akses ditolak: Hanya pegawai atau pentadbir dibenarkan mengemas kini butiran kelulusan pejabat.');
+        }
+
+        $allowedStatuses = ['Pending', 'Approved', 'Rejected'];
+        $approvalStatus = (string) ($data['approvalStatus'] ?? 'Pending');
+        if (!in_array($approvalStatus, $allowedStatuses, true)) {
+            throw new \InvalidArgumentException('Status kelulusan tidak sah: ' . $approvalStatus);
+        }
+
         $sql = 'UPDATE rental_forms SET
                     actual_km              = :actual_km,
                     actual_hours           = :actual_hours,
@@ -244,7 +268,7 @@ final class RentalForm
         $stmt->bindValue(':grand_total',            isset($data['grand_total']) ? (float) $data['grand_total'] : null);
         $stmt->bindValue(':officer_signature_date', !empty($data['tarikhPegawai']) ? (string) $data['tarikhPegawai'] : null);
         $stmt->bindValue(':officer_remarks',        $data['ulasanCatatan'] ?? null);
-        $stmt->bindValue(':approval_status',        (string) ($data['approvalStatus'] ?? 'Pending'));
+        $stmt->bindValue(':approval_status',        $approvalStatus);
         $stmt->bindValue(':driver_1_name',          $data['namaPemandu1'] ?? null);
         $stmt->bindValue(':driver_2_name',          $data['namaPemandu2'] ?? null);
         $stmt->bindValue(':id',                     $id, PDO::PARAM_INT);

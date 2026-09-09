@@ -57,10 +57,17 @@ final class FormValidator
             return ['valid' => false, 'errors' => $errors];
         }
 
-        // ---- 2. rental_date >= today ----
+        // Rental date boundaries: rental_date >= today, and optional rental_end_date >= rental_date.
         $dateError = $this->validateRentalDate((string) $data['tarikhSewaan']);
         if ($dateError !== null) {
             $errors['tarikhSewaan'] = $dateError;
+        }
+
+        if (isset($data['tarikhKembali']) && $data['tarikhKembali'] !== '' && $data['tarikhKembali'] !== null) {
+            $rangeError = $this->validateRentalDateRange((string) $data['tarikhSewaan'], (string) $data['tarikhKembali']);
+            if ($rangeError !== null) {
+                $errors['tarikhKembali'] = $rangeError;
+            }
         }
 
         // ---- 3. time_until > time_from (same-day, no midnight wrap) ----
@@ -114,6 +121,23 @@ final class FormValidator
         $today = new \DateTime('today');
         if ($parsed < $today) {
             return 'Tarikh sewaan mestilah hari ini atau kemudian.';
+        }
+        return null;
+    }
+
+    /**
+     * If return date is provided, it must be a valid date and >= rental date.
+     */
+    private function validateRentalDateRange(string $startDate, string $endDate): ?string
+    {
+        $start = \DateTime::createFromFormat('Y-m-d', $startDate);
+        $end   = \DateTime::createFromFormat('Y-m-d', $endDate);
+
+        if ($end === false || $end->format('Y-m-d') !== $endDate) {
+            return 'Tarikh kembali tidak sah.';
+        }
+        if ($start !== false && $end < $start) {
+            return 'Tarikh kembali mestilah sama atau selepas tarikh sewaan.';
         }
         return null;
     }

@@ -27,6 +27,12 @@ $hasError = static fn(string $key): string => empty($errors[$key]) ? '' : ' has-
      <p>Lengkapkan Bahagian A dan B. Bahagian C dikhaskan untuk kegunaan pejabat.</p>
 </div>
 
+<?php if (!empty($flash['reference_no'])): ?>
+     <div class="alert alert-success" role="status" aria-live="polite">
+          Permohonan anda telah berjaya dihantar. No. Rujukan: <strong><?= $e($flash['reference_no']) ?></strong>
+     </div>
+<?php endif; ?>
+
 <?php if (!empty($errors)): ?>
      <div class="alert alert-danger" role="alert" aria-live="assertive">
           Sila semak medan yang ditandakan sebelum menghantar borang.
@@ -35,6 +41,7 @@ $hasError = static fn(string $key): string => empty($errors[$key]) ? '' : ' has-
 
 <form id="rentalForm" class="rental-form" method="post" action="form.php" novalidate>
      <input type="hidden" name="csrf_token" value="<?= $e($_SESSION['csrf_token'] ?? '') ?>">
+     <input type="hidden" name="submission_nonce" value="<?= $e($_SESSION['submission_nonce'] ?? '') ?>">
      <fieldset>
           <legend>A. Butiran permohonan</legend>
           <div class="field-grid field-grid--two">
@@ -87,11 +94,17 @@ $hasError = static fn(string $key): string => empty($errors[$key]) ? '' : ' has-
      <fieldset>
           <legend>B. Kadar sewaan dan butiran perjalanan</legend>
           <div class="field-grid field-grid--two">
-               <div class="field-group<?= $hasError('tarikhSewaan') ?>">
-                    <label for="tarikhSewaan">Tarikh sewaan <span aria-hidden="true">*</span></label>
-                    <input id="tarikhSewaan" name="tarikhSewaan" type="date" required value="<?= $value('tarikhSewaan') ?>" aria-describedby="tarikhSewaan-error">
-                    <?= $error('tarikhSewaan') ?>
-               </div>
+                <div class="field-group<?= $hasError('tarikhSewaan') ?>">
+                     <label for="tarikhSewaan">Tarikh mula sewaan <span aria-hidden="true">*</span></label>
+                     <input id="tarikhSewaan" name="tarikhSewaan" type="date" required value="<?= $value('tarikhSewaan') ?>" aria-describedby="tarikhSewaan-error">
+                     <?= $error('tarikhSewaan') ?>
+                </div>
+                <div class="field-group<?= $hasError('tarikhKembali') ?>">
+                     <label for="tarikhKembali">Tarikh kembali / tamat sewaan</label>
+                     <input id="tarikhKembali" name="tarikhKembali" type="date" value="<?= $value('tarikhKembali') ?>" aria-describedby="tarikhKembali-error">
+                     <small class="field-hint">Kosongkan jika sewaan untuk sehari sahaja.</small>
+                     <?= $error('tarikhKembali') ?>
+                </div>
                <div class="field-group<?= $hasError('tempatMenunggu') ?>">
                     <label for="tempatMenunggu">Tempat menunggu <span aria-hidden="true">*</span></label>
                     <input id="tempatMenunggu" name="tempatMenunggu" type="text" maxlength="255" required value="<?= $value('tempatMenunggu') ?>" aria-describedby="tempatMenunggu-error">
@@ -134,10 +147,10 @@ $hasError = static fn(string $key): string => empty($errors[$key]) ? '' : ' has-
           <legend>C. Untuk kelulusan pejabat</legend>
           <p class="section-note">Medan ini dilengkapkan oleh pihak pejabat berdasarkan perjalanan sebenar dan kadar semasa.</p>
           <div class="field-grid field-grid--two">
-               <div class="field-group">
-                    <label for="jumlahHari">Jumlah hari</label>
-                    <input id="jumlahHari" name="jumlahHari" type="number" min="1" step="1" value="<?= $value('jumlahHari', '1') ?>">
-               </div>
+                <div class="field-group">
+                     <label for="jumlahHari">Jumlah hari (dikira automatik)</label>
+                     <input id="jumlahHari" name="jumlahHari" type="number" min="1" step="1" readonly value="<?= $value('jumlahHari', '1') ?>">
+                </div>
                <div class="field-group<?= $hasError('jarakSebenar') ?>">
                     <label for="jarakSebenar">Jarak sebenar (KM)</label>
                     <input id="jarakSebenar" name="jarakSebenar" type="number" min="0" step="1" value="<?= $value('jarakSebenar') ?>" aria-describedby="jarakSebenar-error">
