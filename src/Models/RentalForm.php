@@ -30,29 +30,6 @@ final class RentalForm
     }
 
     /**
-     * Generate a unique reference number for the current calendar year.
-     * Format: BK-YYYY-NNNNN where NNNNN is a zero-padded sequence based on
-     * MAX(id) + 1. This is safe for single-instance MySQL deployments; for
-     * multi-master setups, switch to a dedicated sequence table.
-     *
-     * NOTE: This is a *pre-insert* preview. The authoritative reference_no
-     * is generated in create() using lastInsertId() to avoid races when
-     * two concurrent submissions both see the same MAX(id).
-     *
-     * @return string
-     */
-    public function generateReferenceNo(): string
-    {
-        $year = (int) date('Y');
-        $stmt = $this->db->prepare(
-            'SELECT COALESCE(MAX(id), 0) + 1 AS next_id FROM rental_forms'
-        );
-        $stmt->execute();
-        $nextId = (int) $stmt->fetchColumn();
-        return sprintf('BK-%d-%05d', $year, $nextId);
-    }
-
-    /**
      * Insert a new rental form row.
      *
      * Required keys (Bahasa Melayu form field IDs, see ARCHITECTURE.md §6.3):

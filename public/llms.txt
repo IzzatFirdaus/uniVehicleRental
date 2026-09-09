@@ -19,9 +19,6 @@ Aplikasi web PHP + MySQL yang dipaparkan sebelah pelayan yang menangkap permohon
 |------|-----|-------------|
 | Rental Form | `/form.php` | Borang sewaan kenderaan rasmi |
 | My Profile | `/my_profile.php` | Profil pemohon |
-| About | `/about.php` | Tentang kami — kisah di belakang sistem |
-| Blog | `/blog.php` | Blog dan pengumuman |
-| Terms | `/terms.php` | Syarat dan perkhidmatan |
 | 404 | `/404.php` | Halaman kesilapan |
 
 ## API
@@ -34,7 +31,6 @@ Aplikasi web PHP + MySQL yang dipaparkan sebelah pelayan yang menangkap permohon
 ## Data Model
 
 - **rental_forms** — Rekod permohonan sewaan kenderaan
-- **users** — Pengguna (reserved untuk SSO masa depan)
 
 ## Cost Calculation
 

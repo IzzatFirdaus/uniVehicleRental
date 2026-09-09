@@ -36,9 +36,6 @@ require __DIR__ . '/../src/Views/partials/header.php';
                <ul>
                     <li><a href="form.php">Borang Sewaan Kenderaan</a></li>
                     <li><a href="my_profile.php">Profil Saya</a></li>
-                    <li><a href="about.php">Tentang Kami</a></li>
-                    <li><a href="blog.php">Blog</a></li>
-                    <li><a href="terms.php">Syarat dan Perkhidmatan</a></li>
                </ul>
           </nav>
      </div>

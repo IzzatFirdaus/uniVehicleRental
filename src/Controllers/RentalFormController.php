@@ -138,7 +138,7 @@ final class RentalFormController
         try {
             $referenceNo = $this->model->create(array_merge($data, $costs));
         } catch (\Throwable $e) {
-            $this->respondServerError($wantsJson, $e->getMessage());
+            $this->respondServerError($wantsJson, $e);
             return;
         }
 
@@ -238,9 +238,19 @@ final class RentalFormController
         $this->show($data, $errors);
     }
 
-    private function respondServerError(bool $wantsJson, string $debugMessage): void
+    private function respondServerError(bool $wantsJson, \Throwable|string $exceptionOrMessage): void
     {
-        error_log('[RentalFormController] Submission failure: ' . $debugMessage);
+        if ($exceptionOrMessage instanceof \Throwable) {
+            error_log(sprintf(
+                '[RentalFormController] Submission failure: %s in %s:%d' . PHP_EOL . 'Trace: %s',
+                $exceptionOrMessage->getMessage(),
+                $exceptionOrMessage->getFile(),
+                $exceptionOrMessage->getLine(),
+                $exceptionOrMessage->getTraceAsString()
+            ));
+        } else {
+            error_log('[RentalFormController] Submission failure: ' . $exceptionOrMessage);
+        }
         if ($wantsJson) {
             $this->respondJson(500, [
                 'success' => false,

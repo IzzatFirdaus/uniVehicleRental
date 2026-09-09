@@ -10,7 +10,6 @@ require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/rates.php';
 require_once __DIR__ . '/../Models/Database.php';
 require_once __DIR__ . '/../Models/RentalForm.php';
-require_once __DIR__ . '/../Models/User.php';
 require_once __DIR__ . '/../Services/RentalCostCalculator.php';
 require_once __DIR__ . '/../Services/FormValidator.php';
 require_once __DIR__ . '/../Controllers/RentalFormController.php';
@@ -19,7 +18,7 @@ require_once __DIR__ . '/../Controllers/ProfileController.php';
 // Environment defaults.
 date_default_timezone_set('Asia/Kuala_Lumpur');
 
-// Global error reporting based on APP_ENV.
+// Global error reporting: defaults to production (errors hidden from users, written to log).
 $appEnv = getenv('APP_ENV') ?: 'production';
 if ($appEnv === 'development') {
     error_reporting(E_ALL);
@@ -27,6 +26,7 @@ if ($appEnv === 'development') {
 } else {
     error_reporting(E_ALL & ~E_NOTICE & ~E_DEPRECATED);
     ini_set('display_errors', '0');
+    ini_set('log_errors', '1');
 }
 
 // Session initialization with secure cookie flags for CSRF state.

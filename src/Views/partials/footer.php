@@ -14,9 +14,6 @@ declare(strict_types=1);
 			<nav aria-label="Pautan kaki halaman">
 				<a href="form.php">Borang Sewaan</a>
 				<a href="my_profile.php">Profil Saya</a>
-				<a href="about.php">Tentang</a>
-				<a href="blog.php">Blog</a>
-				<a href="terms.php">Syarat & Perkhidmatan</a>
 			</nav>
 			<div class="site-footer__contact">
 				<p>Telefon: <a href="tel:03-55443019">03-5544 3019</a></p>
