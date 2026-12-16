@@ -8,25 +8,47 @@ Aplikasi web PHP + MySQL yang dipaparkan sebelah pelayan yang menangkap permohon
 
 ## Permulaan Pantas
 
+> **Prasyarat:** PHP 8.1+ dalam `PATH`. Tiada MySQL atau XAMPP diperlukan.
+
+### 1. Salin fail persekitaran
+
 ```powershell
-# 1. Mulakan XAMPP (Apache + MySQL)
-& "C:\xampp\xampp_start.exe"
+Copy-Item .env.example .env
+```
 
-# 2. Mulakan pangkalan data
-bash scripts/setup-db.sh
+`.env` sudah dikonfigurasi untuk SQLite secara lalai (`DB_DRIVER=sqlite`).
 
-# 3. Hidangkan aplikasi (pelayan built-in PHP, alternatif kepada XAMPP)
+### 2. Jana pangkalan data SQLite
+
+```powershell
+php scripts/init_sqlite.php
+```
+
+Output yang dijangka: `SQLite database created at ...\data\uitm_vehicle_rental.sqlite`
+
+### 3. Jalankan pelayan
+
+```powershell
 cd public
 php -S localhost:8000
-
-# 4. Buka dalam pelayar
-# http://localhost:8000/form.php
 ```
 
-Untuk Apache XAMPP:
+### 4. Buka dalam pelayar
+
 ```
-http://localhost/uniVehicleRental/public/form.php
+http://localhost:8000/form.php
 ```
+
+---
+
+> **Gunakan MySQL?** Edit `.env` dan tukar:
+> ```
+> DB_DRIVER=mysql
+> DB_HOST=localhost
+> DB_USER=root
+> DB_PASS=
+> ```
+> Kemudian import skema: `mysql -u root < sql/schema.sql`
 
 ---
 

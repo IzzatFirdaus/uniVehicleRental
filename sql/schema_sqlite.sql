@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS rental_forms (
     applicant_id VARCHAR(30) NOT NULL,
     contact_phone VARCHAR(20) NOT NULL,
     rental_date DATE NOT NULL,
+    rental_end_date DATE,
     time_from TIME NOT NULL,
     time_until TIME NOT NULL,
     waiting_place VARCHAR(255) NOT NULL,
